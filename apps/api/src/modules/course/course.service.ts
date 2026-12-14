@@ -249,6 +249,8 @@ export class CourseService {
         academicYearId: input.academicYearId,
         semester: input.semester,
         capacity: input.capacity,
+        requiresApproval: input.requiresApproval,
+        scheduleSlot: input.scheduleSlot,
         isPublished: input.isPublished,
       },
     });

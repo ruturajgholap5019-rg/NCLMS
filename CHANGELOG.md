@@ -3,30 +3,37 @@
 All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
+
+### Added
+- Added an opt-in PostgreSQL service integration test at `apps/api/src/integration/database.integration.spec.ts` covering institution and membership relations, identity resolution, university governance, cross-college isolation, student registration/identifiers/verification, academic structure, course approval, basket eligibility, credit and timetable rejection, waitlisting, batch allocation, and database uniqueness.
+- Added `corepack pnpm db:integration`, guarded to loopback `nclms_dev` only. Test records are synthetic and retained in the disposable database.
+- Added `scripts/dev-api.mjs` so root `pnpm dev:api` loads local ignored `.env` without adding a dotenv dependency.
+
 ### Fixed
-- Stabilised validation orchestration: pinned pnpm lockfile can be checked without reinstalling dependencies; API/worker Jest and web/shared-package Vitest run only their intended suites; web lint uses ESLint 9 flat configuration.
-- Added the NestJS `class-validator` and `class-transformer` runtime dependencies required by the existing global `ValidationPipe`.
-- Made Prisma connections lazy so API liveness remains available when PostgreSQL is unavailable; readiness now performs a database query and reports connectivity separately.
-- Readiness now returns HTTP 503 when required database connectivity is down and HTTP 200 when the health query succeeds; Nest shutdown hooks are enabled.
-- Made Prisma schema validation use synthetic localhost URLs only when no database URLs are configured; validation does not connect to a database.
-- Expanded Git ignores for local `.env.*` files while allowing the committed-safe `.env.example` template.
-- Replaced workspace no-op lint scripts with a central ESLint 9 run over web, API, worker, shared package, and database script sources. Database lint/typecheck validate the Prisma schema.
-- Resolved Prisma generation `EPERM`: stale Node PID 22360 had the query-engine DLL loaded. After confirming the DLL ACL and stopping the stale process, client generation and full build succeeded.
+- Fixed `CourseService.createCourseOffering` to persist the validated `scheduleSlot` and `requiresApproval` values. PostgreSQL integration exposed that dropping the schedule slot prevented timetable conflict checks from detecting clashes.
+- Replaced the example PostgreSQL password with an explicit local placeholder and documented optional Supabase auth variables in `.env.example`.
 
-### Verification
-- `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` passed; tests: 47 passed (API 34, worker 2, web 4, UI 1, validation 6).
-- `pnpm db:validate` and `pnpm db:generate` passed. The initial migration generated from Prisma has 13 enums, 23 tables, 20 unique indexes, 25 indexes, and 30 foreign keys; it is not applied.
-- Local API probe with unreachable synthetic PostgreSQL URL: liveness HTTP 200; readiness HTTP 503 with `database: down`. Ctrl+C shutdown ended the listener and released the query-engine DLL.
-- PostgreSQL server/client connectivity remains unavailable on this machine. No database was created or migrated, and no Phase 3–6 database integration or E2E tests were run.
+### Database and Runtime Verification
+- Installed official EDB PostgreSQL 18.7 locally; `postgresql-x64-18` runs on `127.0.0.1:5432`. Created the disposable `nclms_dev` database and stored its generated local-only credential in ignored `.env`.
+- Reviewed and applied `20261215000000_initial_schema` only to `nclms_dev`. `prisma migrate status` reports the database is up to date. The database contains synthetic integration fixtures only; no real student data was connected.
+- `corepack pnpm db:integration` passed twice after the timetable field fix. A duplicate institution insert was rejected by PostgreSQL uniqueness; related institution, identity, student, academic, course, offering, enrolment and batch rows persisted successfully.
+- With PostgreSQL available, `/api/v1/health/live` returned HTTP 200 and `/api/v1/health/ready` returned HTTP 200 with `database: up`. With a synthetic unreachable database URL, liveness returned HTTP 200 and readiness returned HTTP 503 with `database: down`.
+- One agent-managed Nest watch rebuild during source edits received Windows `taskkill` access denied while replacing a child process. A fresh start and health check passed; recheck watch reload in a normal interactive shell if it recurs.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm build`, `corepack pnpm db:validate`, and `corepack pnpm db:generate` passed. Default tests reported 47 passed and one opt-in database integration test skipped; the integration test was run separately and passed.
+- Supabase is not provisioned or configured. Live provider-token verification, authenticated HTTP/browser E2E, bulk student import/merge DB flows, and outbox worker persistence remain unverified. Production readiness is not claimed; Phase 7 has not started.
 
-### Added
-- Generated the initial PostgreSQL migration at `database/prisma/migrations/20261215000000_initial_schema/migration.sql` from the current Prisma schema. It is a reviewable schema baseline only and awaits application to a disposable development database.
+### Foundation Stabilisation (commit `97fa72a`)
+- Pinned `pnpm@10.34.10`; repaired ESLint 9 flat configuration and workspace lint/test commands; removed no-op lint placeholders.
+- Added the NestJS `class-validator` and `class-transformer` runtime dependencies needed by the existing global `ValidationPipe`.
+- Made Prisma connections lazy, readiness database-aware with correct HTTP status codes, and enabled Nest shutdown hooks.
+- Resolved Prisma generation `EPERM`: stale Node PID 22360 held `query_engine-windows.dll.node` open. The DLL ACL permitted modification and it was not read-only; stopping the stale process resolved generation without deleting dependencies or generated files.
+- Generated and statically reviewed the initial Prisma migration. The reviewed SQL contains 13 enums, 23 tables, 20 unique indexes, 25 indexes, and 30 foreign keys; it contains no `DROP`, `TRUNCATE`, or `DELETE` statements.
+- Initial foundation validation passed lint, typecheck, 47 unit tests, Prisma validation/client generation, and workspace build. At that commit PostgreSQL was not yet installed and the migration was unapplied.
 
-### Added
-- **Phase 6:** Added `Batch` and `CourseEnrolment` to `database/prisma/schema.prisma`; implemented `EnrolmentModule` (`EnrolmentService`, `EnrolmentController`) with server-side Course Basket eligibility, semester/category credit caps, timetable conflict checks, waitlisting, and batch allocation.
-- **Phase 5:** Added `AcademicYear`, `Programme`, `CurriculumVersion`, `CurriculumCategoryRequirement`, `CourseCategory`, `CourseMaster`, `CourseVersion`, `LearningOutcome`, and `CourseOffering` to `database/prisma/schema.prisma`; implemented `AcademicModule` and `CourseModule` with versioned course proposals, separate proposed/approved credits, and approval-gated offerings.
-- **Phase 4:** Added `Student`, `StudentIdentifier`, `StudentEnrolment`, and `BulkImportJob` to `database/prisma/schema.prisma`; implemented `StudentModule` (`StudentService`, `StudentController`) with permanent `NCLMS Student ID` generation, duplicate detection, bulk import reporting, profile verification, and tenant-scoped identity merging.
-- **Phase 3:** Added `InstitutionRelationship`, `User`, `Role`, `UserMembership`, and `SupportAccessGrant` to `database/prisma/schema.prisma`; added RBAC/ABAC permissions and Zod schemas; implemented `AuditModule`, `IdentityModule` (`SupabaseAuthProvider`, `AuthGuard`, `TenantScopeGuard`, privilege-escalation-safe custom roles), `InstitutionModule`, and multi-tenant isolation tests.
-- **Phase 2:** Built `@nclms/ui` institutional design system (`AppShell`, `StudentShell`, `PageHeader`, `DataTable`, `StatePanel`, `TableSkeleton`, `SlideOverDrawer`, `StatusBadge`, `Button`) and all 6 portal shells (`/platform`, `/university/[slug]`, `/college/[slug]`, `/provider/[slug]`, `/evaluator`, `/student/[collegeCode]`) plus `/login`, `error.tsx`, and `not-found.tsx`.
-- **Phase 0:** Architecture, requirement validation, technology evaluation, security, UI/UX, and roadmap review approved (`ADR-001`, `ADR-002`, `ADR-003`).
-- **Phase 1:** Initialized `pnpm` monorepo (`apps/web`, `apps/api`, `apps/worker`, `packages/ui`, `packages/contracts`, `packages/validation`, `packages/types`, `packages/config`, `database`), Prisma foundation schema (`Institution`, `OutboxEvent`, `AuditLog`), NestJS health endpoints (`/api/v1/health/live`, `/api/v1/health/ready`), Next.js 15 institutional entry page, and GitHub Actions CI workflow (`.github/workflows/ci.yml`).
+### Earlier Phase Implementation History
+- **Phase 6:** Added `Batch` and `CourseEnrolment`; implemented Course Basket eligibility, credit caps, timetable checks, waitlisting, and batch allocation.
+- **Phase 5:** Added academic years, programmes, curricula, categories, versioned courses, learning outcomes, offerings, and course approval flows.
+- **Phase 4:** Added student identities, identifiers, enrolment, bulk import reporting, profile verification, and tenant-scoped identity merging.
+- **Phase 3:** Added institution relationships, users, roles, memberships, support grants, audit, auth provider abstraction, guards, permissions, and tenant isolation tests.
+- **Phase 2:** Added the shared UI design system and six portal shells plus login/error/not-found states.
+- **Phase 0–1:** Approved architecture ADRs and initialized the pnpm monorepo, Prisma foundation schema, Nest health routes, Next.js entry page, and CI workflow.

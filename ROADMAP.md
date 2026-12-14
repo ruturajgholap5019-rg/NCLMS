@@ -1,19 +1,31 @@
 # NCLMS — Development Roadmap
 
-**Current focus:** Integrate and verify the existing modules against a disposable PostgreSQL database. Phase 7 remains paused until database-backed Phase 3–6 checks pass.
+**Current focus:** Finish verification and close the remaining Phase 3–6 integration gaps. Phase 7 remains paused.
 
-| Phase | Scope | Acceptance Gate | Status |
+| Phase | Scope | Acceptance gate | Status |
 |---|---|---|---|
-| **0. Discovery & Architecture** | Requirement validation, stack evaluation, ADRs, execution plan. | Approved Phase 0 plan. | Done |
-| **1. Repo & Engineering Foundation** | `pnpm` monorepo, shared configs, `web`/`api`/`worker` skeletons, Prisma base, CI. | Clean build, lint, typecheck, unit tests, health checks. | Implemented; lint/typecheck/47 tests/full build and Prisma generation pass; DB connectivity remains pending |
-| **2. Design System & Portal Shells** | Institutional Slate + Deep Teal tokens, IBM Plex Sans, 6 portal shells, state patterns. | Desktop/mobile layout & accessibility baseline verified. | Implemented; routes/build verified; accessibility gate pending |
-| **3. Identity & Institution Tenancy** | Auth provider wrapper, OTP/MFA policy, RBAC/ABAC guards, student slug context, audit log. | Cross-tenant isolation test suite passes 100%. | Implemented/unit-tested; database tenant-isolation and live provider checks pending |
-| **4. Master Data & Student Registry** | Institutions, relationships, `NCLMS Student ID`, bulk import, verification, merge. | Import error/duplicate & verification E2E pass. | Implemented/unit-tested; database and E2E checks pending |
-| **5. Academic Structure & Courses** | Programmes, curriculum versions, categories, Course Master/Offerings, approvals. | Versioned curriculum & approval tests pass. | Implemented/unit-tested; database and E2E checks pending |
-| **6. Course Basket & Enrolment** | Eligibility, prerequisites, caps, timetable conflicts, waitlist, batch allocation. | Full enrolment E2E journey passes. | Implemented/unit-tested; database and E2E checks pending |
-| **7. Learning Delivery & Attendance** | Activity Bank, outcomes, sessions, rotating QR attendance, Activity Log. | QR replay/expiry & verified-hour tests pass. | Not started; wait for database-backed Phase 3–6 verification |
-| **8. Assessment & Evidence** | Learning Journal, private storage uploads, rubrics, grading, moderation. | Signed-URL security & rubric tests pass. | Pending |
-| **9. Credit & Recognition Engine** | 10-state Credit Ledger, Rules Engine, surplus/gap analysis, multi-college requests. | Ledger immutability & recognition E2E pass. | Pending |
-| **10. Progression & Documents** | Backlogs, promotion, transfer, readmission, grievance, PDF/QR certificates. | Progression & document verification/revocation pass. | Pending |
-| **11. Reports & Notifications** | Scoped dashboards, async exports, email outbox templates, ABC/APAAR readiness. | Report permission & outbox retry tests pass. | Pending |
-| **12–13. Hardening & Pilot** | k6 load tests, OWASP security review, backup/restore drill, runbooks, pilot. | Production readiness sign-off & pilot acceptance. | Pending |
+| **0. Discovery & Architecture** | Requirement validation, stack evaluation, ADRs, execution plan. | Approved Phase 0 plan. | Done; ADRs present |
+| **1. Repo & Engineering Foundation** | `pnpm` monorepo, shared configs, web/API/worker skeletons, Prisma, CI. | Lint, typecheck, unit tests, build and health checks. | Implemented; lint, typecheck, unit tests, builds, Prisma generation and API health checks pass |
+| **2. Design System & Portal Shells** | Institutional tokens, shared UI, six portal shells and state patterns. | Portal routes/build and accessibility baseline verified. | Implemented; build and prior route smoke checks verified; accessibility audit pending |
+| **3. Identity & Institution Tenancy** | Auth provider wrapper, RBAC/ABAC, memberships, tenant context, audit. | Tenant isolation and authenticated HTTP flow verified. | Implemented; PostgreSQL service integration verifies identity mapping, university governance and cross-college rejection; Supabase token and HTTP auth pending |
+| **4. Master Data & Student Registry** | Institutions, relationships, student IDs, imports, verification, merge. | Registration, import error/duplicate, verification and merge flows verified. | Implemented; DB integration covers registration, identifiers, verification and tenant-scoped listing; bulk import/merge DB checks pending |
+| **5. Academic Structure & Courses** | Academic years, programmes, curriculum, course versions, offerings and approvals. | Academic data, approval and offering scenarios verified against PostgreSQL. | Implemented; selected PostgreSQL service workflows verified |
+| **6. Course Basket & Enrolment** | Eligibility, credit caps, timetable conflicts, waitlist, batch allocation. | Successful and rejected enrolment paths verified against PostgreSQL. | Implemented; basket, credit/timetable rejection, waitlist and batch workflows verified at service/database level |
+| **7. Learning Delivery & Attendance** | Activity Bank, outcomes, sessions, rotating QR attendance, Activity Log. | QR replay/expiry and verified-hour tests pass. | Not started; wait for remaining Phase 3–6 verification gaps to close |
+| **8. Assessment & Evidence** | Learning Journal, private storage uploads, rubrics, grading, moderation. | Signed-URL security and rubric tests pass. | Pending |
+| **9. Credit & Recognition Engine** | Credit Ledger, Rules Engine, surplus/gap analysis, multi-college requests. | Ledger immutability and recognition E2E pass. | Pending |
+| **10. Progression & Documents** | Backlogs, promotion, transfer, readmission, grievance, certificates. | Progression and document verification/revocation pass. | Pending |
+| **11. Reports & Notifications** | Scoped dashboards, async exports, email outbox, ABC/APAAR readiness. | Permission and outbox retry tests pass. | Pending |
+| **12–13. Hardening & Pilot** | Load/security review, backup/restore, runbooks, pilot. | Readiness sign-off and pilot acceptance. | Pending |
+
+## Current Verification Commands
+
+- `corepack pnpm lint`
+- `corepack pnpm typecheck`
+- `corepack pnpm test`
+- `corepack pnpm build`
+- `corepack pnpm db:validate`
+- `corepack pnpm db:generate`
+- `corepack pnpm db:integration` — requires local `.env` targeting loopback `nclms_dev`; test rows are synthetic and retained.
+
+**Production readiness is not claimed.** Phase 7 starts only after the remaining Phase 3–6 integration gaps are reviewed and accepted.

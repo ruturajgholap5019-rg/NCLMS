@@ -10,14 +10,15 @@
   },
   "scripts": {
     "dev:web": "pnpm --filter @nclms/web dev",
-    "dev:api": "pnpm --filter @nclms/api dev",
+    "dev:api": "node scripts/dev-api.mjs",
     "dev:worker": "pnpm --filter @nclms/worker dev",
     "build": "pnpm -r build",
     "lint": "node scripts/lint.mjs && pnpm --filter @nclms/database lint",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present test",
     "db:validate": "pnpm --filter @nclms/database validate",
-    "db:generate": "pnpm --filter @nclms/database generate"
+    "db:generate": "pnpm --filter @nclms/database generate",
+    "db:integration": "pnpm --filter @nclms/api test:integration"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

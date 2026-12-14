@@ -6,7 +6,8 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "jest --runInBand --config jest.config.js"
+    "test": "jest --runInBand --config jest.config.js",
+    "test:integration": "node scripts/test-database-integration.mjs"
   },
   "dependencies": {
     "@nclms/contracts": "workspace:*",

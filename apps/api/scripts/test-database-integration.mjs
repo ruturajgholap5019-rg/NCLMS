@@ -1,0 +1,58 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const apiRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repositoryRoot = resolve(apiRoot, '../..');
+const envPath = resolve(repositoryRoot, '.env');
+
+let localEnv;
+try {
+  localEnv = Object.fromEntries(
+    readFileSync(envPath, 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => /^(DATABASE_URL|DIRECT_URL)=/.test(line))
+      .map((line) => {
+        const separator = line.indexOf('=');
+        return [line.slice(0, separator), line.slice(separator + 1)];
+      }),
+  );
+} catch {
+  throw new Error('Database integration requires a local root .env file.');
+}
+
+for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
+  if (!localEnv[key]) throw new Error(`Database integration requires ${key} in root .env.`);
+  const target = new URL(localEnv[key]);
+  if (!['127.0.0.1', 'localhost', '::1'].includes(target.hostname)) {
+    throw new Error(`${key} must target loopback for integration tests.`);
+  }
+  if (target.pathname !== '/nclms_dev') {
+    throw new Error(`${key} must target the disposable nclms_dev database.`);
+  }
+}
+
+const isWindows = process.platform === 'win32';
+const jestArgs = [
+  'pnpm',
+  'exec',
+  'jest',
+  '--runInBand',
+  '--config',
+  'jest.config.js',
+  '--runTestsByPath',
+  'src/integration/database.integration.spec.ts',
+];
+const result = spawnSync(
+  isWindows ? process.env.ComSpec || 'cmd.exe' : 'corepack',
+  isWindows ? ['/d', '/s', '/c', `corepack ${jestArgs.join(' ')}`] : jestArgs,
+  {
+    cwd: apiRoot,
+    env: { ...process.env, ...localEnv, NCLMS_DB_INTEGRATION: '1' },
+    stdio: 'inherit',
+  },
+);
+
+if (result.error) throw result.error;
+process.exitCode = result.status ?? 1;
