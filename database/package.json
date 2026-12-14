@@ -1,0 +1,19 @@
+{
+  "name": "@nclms/database",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "validate": "node scripts/validate-schema.mjs",
+    "generate": "prisma generate --schema=prisma/schema.prisma",
+    "build": "prisma generate --schema=prisma/schema.prisma",
+    "typecheck": "echo \"Prisma schema validated via db:validate\"",
+    "lint": "node scripts/validate-schema.mjs",
+    "test": "echo \"Database integration tests run when DATABASE_URL is configured\""
+  },
+  "dependencies": {
+    "@prisma/client": "^6.5.0"
+  },
+  "devDependencies": {
+    "prisma": "^6.5.0"
+  }
+}

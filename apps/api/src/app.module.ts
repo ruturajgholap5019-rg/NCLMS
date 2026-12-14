@@ -1,0 +1,30 @@
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { PrismaModule } from './common/prisma.module';
+import { RequestIdMiddleware } from './common/request-id.middleware';
+import { AcademicModule } from './modules/academic/academic.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { CourseModule } from './modules/course/course.module';
+import { EnrolmentModule } from './modules/enrolment/enrolment.module';
+import { HealthModule } from './modules/health/health.module';
+import { IdentityModule } from './modules/identity/identity.module';
+import { InstitutionModule } from './modules/institution/institution.module';
+import { StudentModule } from './modules/student/student.module';
+
+@Module({
+  imports: [
+    PrismaModule,
+    AuditModule,
+    IdentityModule,
+    InstitutionModule,
+    StudentModule,
+    AcademicModule,
+    CourseModule,
+    EnrolmentModule,
+    HealthModule,
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestIdMiddleware).forRoutes('*');
+  }
+}

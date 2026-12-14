@@ -1,0 +1,580 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum InstitutionType {
+  UNIVERSITY
+  AUTONOMOUS_COLLEGE
+  AFFILIATED_COLLEGE
+  RECOGNISED_INSTITUTION
+  EXTERNAL_PROVIDER
+}
+
+enum InstitutionRelationshipType {
+  AFFILIATION
+  AUTONOMOUS_RECOGNITION
+  PROVIDER_RECOGNITION
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  LOCKED
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum PortalScope {
+  PLATFORM
+  UNIVERSITY
+  COLLEGE
+  EXTERNAL_PROVIDER
+  EVALUATOR
+  STUDENT
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum StudentStatus {
+  APPLICANT
+  ACTIVE
+  COURSE_ENROLLED
+  ON_LEAVE
+  BACKLOG
+  YEAR_DOWN
+  TRANSFER_PENDING
+  TRANSFERRED
+  DISCONTINUED
+  WITHDRAWN
+  READMITTED
+  PROGRAMME_COMPLETED
+  ALUMNI
+}
+
+enum StudentIdentifierType {
+  UNIVERSITY_PRN
+  COLLEGE_STUDENT_ID
+  ROLL_NUMBER
+  EXAM_SEAT_NUMBER
+  APAAR_ID
+  ABC_ACCOUNT_REF
+  PREVIOUS_INSTITUTION_ID
+}
+
+enum VerificationStatus {
+  DRAFT
+  PENDING_STUDENT_REVIEW
+  PENDING_STAFF_VERIFICATION
+  RETURNED_FOR_CORRECTION
+  VERIFIED
+  REJECTED
+}
+
+enum BulkImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+}
+
+enum ApprovalStatus {
+  PENDING
+  IN_REVIEW
+  RETURNED_FOR_CORRECTION
+  APPROVED
+  REJECTED
+  SUSPENDED
+  EXPIRED
+  WITHDRAWN
+}
+
+enum DeliveryMode {
+  IN_PERSON
+  ONLINE
+  HYBRID
+  EXPERIENTIAL
+}
+
+enum CourseEnrolmentStatus {
+  WAITLISTED
+  PENDING_APPROVAL
+  ENROLLED
+  DROPPED
+  COMPLETED
+}
+
+/// Core institutional registry
+model Institution {
+  id          String          @id @default(uuid())
+  code        String          @unique
+  slug        String          @unique
+  name        String
+  type        InstitutionType
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  memberships          UserMembership[]
+  roles                Role[]
+  parentRelationships  InstitutionRelationship[] @relation("ChildInstitution")
+  childRelationships   InstitutionRelationship[] @relation("ParentInstitution")
+  supportAccessGrants  SupportAccessGrant[]
+  studentEnrolments    StudentEnrolment[]
+  bulkImportJobs       BulkImportJob[]
+  academicYears        AcademicYear[]
+  programmes           Programme[]
+  courseCategories     CourseCategory[]
+  ownedCourses         CourseMaster[]
+  courseOfferings      CourseOffering[]
+
+  @@index([type, isActive])
+}
+
+/// Time-bounded governance/affiliation relationships between institutions
+model InstitutionRelationship {
+  id                  String                      @id @default(uuid())
+  parentInstitutionId String
+  childInstitutionId  String
+  relationshipType    InstitutionRelationshipType
+  effectiveFrom       DateTime
+  effectiveTo         DateTime?
+  isActive            Boolean                     @default(true)
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+
+  parentInstitution Institution @relation("ParentInstitution", fields: [parentInstitutionId], references: [id])
+  childInstitution  Institution @relation("ChildInstitution", fields: [childInstitutionId], references: [id])
+
+  @@unique([parentInstitutionId, childInstitutionId, relationshipType])
+  @@index([parentInstitutionId, isActive])
+  @@index([childInstitutionId, isActive])
+}
+
+/// Platform user account (identity delegated to AuthProvider; authorization lives in NCLMS)
+model User {
+  id             String     @id @default(uuid())
+  authProviderId String     @unique
+  email          String     @unique
+  fullName       String
+  status         UserStatus @default(INVITED)
+  mfaEnabled     Boolean    @default(false)
+  lastLoginAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  memberships         UserMembership[]
+  supportAccessGrants SupportAccessGrant[]
+
+  @@index([status])
+}
+
+/// System template or institution-scoped custom role
+model Role {
+  id            String      @id @default(uuid())
+  institutionId String?
+  code          String
+  name          String
+  portalScope   PortalScope
+  isSystem      Boolean     @default(false)
+  permissions   String[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  institution Institution?     @relation(fields: [institutionId], references: [id])
+  memberships UserMembership[]
+
+  @@unique([institutionId, code])
+  @@index([portalScope])
+}
+
+/// Scoped membership linking a User to an Institution and Role
+model UserMembership {
+  id            String           @id @default(uuid())
+  userId        String
+  institutionId String
+  roleId        String
+  status        MembershipStatus @default(ACTIVE)
+  scopeMetadata Json?
+  effectiveFrom DateTime         @default(now())
+  effectiveTo   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id])
+  institution Institution @relation(fields: [institutionId], references: [id])
+  role        Role        @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, institutionId, roleId])
+  @@index([userId, status])
+  @@index([institutionId, status])
+}
+
+/// Time-boxed, justified, audited exceptional support access (Product Plan §4.1)
+model SupportAccessGrant {
+  id            String   @id @default(uuid())
+  supportUserId String
+  institutionId String
+  reason        String
+  grantedBy     String
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  createdAt     DateTime @default(now())
+
+  supportUser User        @relation(fields: [supportUserId], references: [id])
+  institution Institution @relation(fields: [institutionId], references: [id])
+
+  @@index([supportUserId, institutionId, expiresAt])
+}
+
+/// Transactional outbox for reliable background processing (ADR-002)
+model OutboxEvent {
+  id            String       @id @default(uuid())
+  eventType     String
+  aggregateType String
+  aggregateId   String
+  institutionId String?
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  maxAttempts   Int          @default(5)
+  lastError     String?
+  availableAt   DateTime     @default(now())
+  processedAt   DateTime?
+  createdAt     DateTime     @default(now())
+
+  @@index([status, availableAt])
+  @@index([institutionId])
+}
+
+/// Append-only audit log for security and academic decisions
+model AuditLog {
+  id            String   @id @default(uuid())
+  actorUserId   String?
+  actorRole     String?
+  institutionId String?
+  action        String
+  entityType    String
+  entityId      String
+  previousValue Json?
+  newValue      Json?
+  reason        String?
+  requestId     String?
+  createdAt     DateTime @default(now())
+
+  @@index([institutionId, createdAt])
+  @@index([entityType, entityId])
+}
+
+/// Permanent platform-wide student identity (Product Plan §7.1)
+model Student {
+  id                  String        @id @default(uuid())
+  nclmsStudentId      String        @unique
+  userId              String?       @unique
+  fullName            String
+  dateOfBirth         DateTime?
+  email               String?
+  mobile              String?
+  emergencyContact    String?
+  status              StudentStatus @default(APPLICANT)
+  mergedIntoStudentId String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  identifiers StudentIdentifier[]
+  enrolments  StudentEnrolment[]
+
+  @@index([email])
+  @@index([mobile])
+  @@index([status])
+}
+
+/// Typed external identifiers (PRN, Roll No, Seat No, optional APAAR/ABC)
+model StudentIdentifier {
+  id                   String                @id @default(uuid())
+  studentId            String
+  type                 StudentIdentifierType
+  value                String
+  issuingInstitutionId String?
+  verificationStatus   VerificationStatus    @default(PENDING_STAFF_VERIFICATION)
+  effectiveFrom        DateTime              @default(now())
+  effectiveTo          DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@unique([type, value, issuingInstitutionId])
+  @@index([studentId, type])
+}
+
+/// Institution-scoped academic enrolment & verification lifecycle
+model StudentEnrolment {
+  id                  String             @id @default(uuid())
+  studentId           String
+  institutionId       String
+  programmeId         String?
+  curriculumVersionId String?
+  admissionYear       Int
+  academicYear        String
+  yearOfStudy         Int                @default(1)
+  semester            Int                @default(1)
+  division            String?
+  rollNumber          String?
+  verificationStatus  VerificationStatus @default(PENDING_STUDENT_REVIEW)
+  verificationReason  String?
+  isCurrent           Boolean            @default(true)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  student           Student            @relation(fields: [studentId], references: [id])
+  institution       Institution        @relation(fields: [institutionId], references: [id])
+  curriculumVersion CurriculumVersion? @relation(fields: [curriculumVersionId], references: [id])
+  courseEnrolments  CourseEnrolment[]
+
+  @@index([institutionId, isCurrent, verificationStatus])
+  @@index([studentId, isCurrent])
+}
+
+/// Bulk student registration import tracking
+model BulkImportJob {
+  id              String           @id @default(uuid())
+  institutionId   String
+  uploadedBy      String
+  fileName        String
+  status          BulkImportStatus @default(PENDING)
+  totalRows       Int              @default(0)
+  createdCount    Int              @default(0)
+  duplicateCount  Int              @default(0)
+  errorCount      Int              @default(0)
+  rowErrors       Json?
+  createdAt       DateTime         @default(now())
+  completedAt     DateTime?
+
+  institution Institution @relation(fields: [institutionId], references: [id])
+
+  @@index([institutionId, createdAt])
+}
+
+/// Configurable academic year per institution
+model AcademicYear {
+  id            String   @id @default(uuid())
+  institutionId String
+  code          String
+  startDate     DateTime
+  endDate       DateTime
+  isCurrent     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution     Institution      @relation(fields: [institutionId], references: [id])
+  courseOfferings CourseOffering[]
+
+  @@unique([institutionId, code])
+  @@index([institutionId, isCurrent])
+}
+
+/// Academic programme (e.g. B.Sc. Computer Science)
+model Programme {
+  id            String   @id @default(uuid())
+  institutionId String
+  code          String
+  name          String
+  discipline    String?
+  durationYears Int
+  totalSemesters Int
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution        Institution         @relation(fields: [institutionId], references: [id])
+  curriculumVersions CurriculumVersion[]
+
+  @@unique([institutionId, code])
+  @@index([institutionId, isActive])
+}
+
+/// Versioned curriculum with effective dates and credit rules
+model CurriculumVersion {
+  id                  String    @id @default(uuid())
+  programmeId         String
+  versionCode         String
+  effectiveFrom       DateTime
+  effectiveTo         DateTime?
+  totalRequiredCredits Float
+  semesterMinCredits  Float?
+  semesterMaxCredits  Float?
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  programme            Programme                       @relation(fields: [programmeId], references: [id])
+  categoryRequirements CurriculumCategoryRequirement[]
+  studentEnrolments    StudentEnrolment[]
+
+  @@unique([programmeId, versionCode])
+  @@index([programmeId, isActive])
+}
+
+/// Configurable course/activity categories (credit-bearing vs participation-only)
+model CourseCategory {
+  id              String   @id @default(uuid())
+  institutionId   String
+  code            String
+  name            String
+  isCreditBearing Boolean  @default(true)
+  isActivityOnly  Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  institution          Institution                     @relation(fields: [institutionId], references: [id])
+  categoryRequirements CurriculumCategoryRequirement[]
+  courses              CourseMaster[]
+
+  @@unique([institutionId, code])
+}
+
+model CurriculumCategoryRequirement {
+  id                  String @id @default(uuid())
+  curriculumVersionId String
+  categoryId          String
+  minCredits          Float  @default(0)
+  maxCredits          Float?
+
+  curriculumVersion CurriculumVersion @relation(fields: [curriculumVersionId], references: [id])
+  category          CourseCategory    @relation(fields: [categoryId], references: [id])
+
+  @@unique([curriculumVersionId, categoryId])
+}
+
+/// Course Master identity (versions track credit/hour/outcome changes)
+model CourseMaster {
+  id                  String   @id @default(uuid())
+  owningInstitutionId String
+  categoryId          String
+  code                String
+  title               String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  owningInstitution Institution     @relation(fields: [owningInstitutionId], references: [id])
+  category          CourseCategory  @relation(fields: [categoryId], references: [id])
+  versions          CourseVersion[]
+
+  @@unique([owningInstitutionId, code])
+}
+
+/// Versioned course specification (proposed vs approved credits kept separate)
+model CourseVersion {
+  id                String         @id @default(uuid())
+  courseMasterId    String
+  versionNumber     Int
+  title             String
+  description       String?
+  proposedCredits   Float
+  approvedCredits   Float?
+  theoryHours       Float          @default(0)
+  practicalHours    Float          @default(0)
+  experientialHours Float          @default(0)
+  deliveryMode      DeliveryMode   @default(IN_PERSON)
+  approvalStatus    ApprovalStatus @default(PENDING)
+  approvalReason    String?
+  approvedBy        String?
+  approvedAt        DateTime?
+  effectiveFrom     DateTime       @default(now())
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  courseMaster     CourseMaster      @relation(fields: [courseMasterId], references: [id])
+  learningOutcomes LearningOutcome[]
+  offerings        CourseOffering[]
+
+  @@unique([courseMasterId, versionNumber])
+  @@index([approvalStatus])
+}
+
+model LearningOutcome {
+  id              String @id @default(uuid())
+  courseVersionId String
+  code            String
+  description     String
+
+  courseVersion CourseVersion @relation(fields: [courseVersionId], references: [id])
+
+  @@unique([courseVersionId, code])
+}
+
+/// Delivery instance of an approved CourseVersion
+model CourseOffering {
+  id                    String   @id @default(uuid())
+  courseVersionId       String
+  offeringInstitutionId String
+  academicYearId        String
+  semester              Int
+  capacity              Int
+  requiresApproval      Boolean  @default(false)
+  scheduleSlot          String?
+  isPublished           Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  courseVersion       CourseVersion     @relation(fields: [courseVersionId], references: [id])
+  offeringInstitution Institution       @relation(fields: [offeringInstitutionId], references: [id])
+  academicYear        AcademicYear      @relation(fields: [academicYearId], references: [id])
+  batches             Batch[]
+  courseEnrolments    CourseEnrolment[]
+
+  @@index([offeringInstitutionId, academicYearId, semester])
+}
+
+/// Delivery batch under a CourseOffering
+model Batch {
+  id               String   @id @default(uuid())
+  courseOfferingId String
+  code             String
+  capacity         Int
+  scheduleSlot     String?
+  trainerUserId    String?
+  evaluatorUserId  String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  courseOffering   CourseOffering    @relation(fields: [courseOfferingId], references: [id])
+  courseEnrolments CourseEnrolment[]
+
+  @@unique([courseOfferingId, code])
+}
+
+/// Student course selection, waitlist, and batch allocation
+model CourseEnrolment {
+  id                 String                @id @default(uuid())
+  studentEnrolmentId String
+  courseOfferingId   String
+  batchId            String?
+  status             CourseEnrolmentStatus @default(ENROLLED)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  studentEnrolment StudentEnrolment @relation(fields: [studentEnrolmentId], references: [id])
+  courseOffering   CourseOffering   @relation(fields: [courseOfferingId], references: [id])
+  batch            Batch?           @relation(fields: [batchId], references: [id])
+
+  @@unique([studentEnrolmentId, courseOfferingId])
+  @@index([courseOfferingId, status])
+}

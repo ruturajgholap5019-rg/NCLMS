@@ -1,0 +1,210 @@
+import { DeliveryMode, InstitutionType, PortalScope, StudentIdentifierType } from '@nclms/types';
+import { z } from 'zod';
+
+export const institutionSlugSchema = z
+  .string()
+  .trim()
+  .min(2, 'Institution code must be at least 2 characters')
+  .max(48, 'Institution code must be at most 48 characters')
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and hyphens only');
+
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  sortBy: z.string().trim().optional(),
+  sortOrder: z.enum(['asc', 'desc']).default('asc'),
+});
+
+export const createInstitutionSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2)
+    .max(24)
+    .regex(/^[A-Z0-9_-]+$/, 'Institution code must be uppercase alphanumeric'),
+  slug: institutionSlugSchema,
+  name: z.string().trim().min(3).max(160),
+  type: z.nativeEnum(InstitutionType),
+});
+
+export const createCustomRoleSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(3)
+    .max(48)
+    .regex(/^[A-Z0-9_]+$/, 'Role code must be uppercase alphanumeric with underscores'),
+  name: z.string().trim().min(3).max(80),
+  portalScope: z.nativeEnum(PortalScope),
+  permissions: z.array(z.string().trim().min(3)).min(1),
+});
+
+export const assignMembershipSchema = z.object({
+  userId: z.string().uuid(),
+  institutionId: z.string().uuid(),
+  roleId: z.string().uuid(),
+  scopeMetadata: z.record(z.unknown()).optional(),
+});
+
+export const supportAccessGrantSchema = z.object({
+  supportUserId: z.string().uuid(),
+  institutionId: z.string().uuid(),
+  reason: z.string().trim().min(10).max(500),
+  durationMinutes: z.coerce.number().int().min(15).max(480),
+});
+
+export const studentIdentifierInputSchema = z.object({
+  type: z.nativeEnum(StudentIdentifierType),
+  value: z.string().trim().min(2).max(64),
+});
+
+export const registerStudentSchema = z.object({
+  fullName: z.string().trim().min(2).max(160),
+  dateOfBirth: z.coerce.date().optional(),
+  email: z.string().trim().email().optional(),
+  mobile: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9]{10,15}$/, 'Invalid mobile number')
+    .optional(),
+  emergencyContact: z.string().trim().min(6).max(64).optional(),
+  admissionYear: z.coerce.number().int().min(1990).max(2100),
+  academicYear: z.string().trim().regex(/^\d{4}-\d{2,4}$/, 'Use format YYYY-YY or YYYY-YYYY'),
+  yearOfStudy: z.coerce.number().int().min(1).max(8).default(1),
+  semester: z.coerce.number().int().min(1).max(16).default(1),
+  division: z.string().trim().max(16).optional(),
+  rollNumber: z.string().trim().max(32).optional(),
+  identifiers: z.array(studentIdentifierInputSchema).default([]),
+});
+
+export const bulkStudentImportSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  rows: z.array(z.record(z.unknown())).min(1).max(1000),
+});
+
+export const verifyStudentProfileSchema = z.object({
+  decision: z.enum(['VERIFIED', 'RETURNED_FOR_CORRECTION', 'REJECTED']),
+  reason: z.string().trim().min(5).max(500).optional(),
+});
+
+export const mergeStudentIdentitySchema = z.object({
+  sourceStudentId: z.string().uuid(),
+  targetStudentId: z.string().uuid(),
+  reason: z.string().trim().min(10).max(500),
+});
+
+export const createAcademicYearSchema = z.object({
+  code: z.string().trim().regex(/^\d{4}-\d{2,4}$/, 'Use format YYYY-YY or YYYY-YYYY'),
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date(),
+  isCurrent: z.boolean().default(false),
+});
+
+export const createProgrammeSchema = z.object({
+  code: z.string().trim().min(2).max(24).regex(/^[A-Z0-9_-]+$/),
+  name: z.string().trim().min(3).max(160),
+  discipline: z.string().trim().max(120).optional(),
+  durationYears: z.coerce.number().int().min(1).max(8),
+  totalSemesters: z.coerce.number().int().min(1).max(16),
+});
+
+export const createCurriculumVersionSchema = z.object({
+  programmeId: z.string().uuid(),
+  versionCode: z.string().trim().min(2).max(32),
+  effectiveFrom: z.coerce.date(),
+  totalRequiredCredits: z.coerce.number().positive(),
+  semesterMinCredits: z.coerce.number().nonnegative().optional(),
+  semesterMaxCredits: z.coerce.number().positive().optional(),
+  categoryRequirements: z
+    .array(
+      z.object({
+        categoryId: z.string().uuid(),
+        minCredits: z.coerce.number().nonnegative(),
+        maxCredits: z.coerce.number().positive().optional(),
+      }),
+    )
+    .default([]),
+});
+
+export const createCourseCategorySchema = z.object({
+  code: z.string().trim().min(2).max(24).regex(/^[A-Z0-9_-]+$/),
+  name: z.string().trim().min(2).max(100),
+  isCreditBearing: z.boolean().default(true),
+  isActivityOnly: z.boolean().default(false),
+});
+
+export const createCourseProposalSchema = z.object({
+  categoryId: z.string().uuid(),
+  code: z.string().trim().min(2).max(24).regex(/^[A-Z0-9_-]+$/),
+  title: z.string().trim().min(3).max(200),
+  description: z.string().trim().max(2000).optional(),
+  proposedCredits: z.coerce.number().nonnegative().max(40),
+  theoryHours: z.coerce.number().nonnegative().default(0),
+  practicalHours: z.coerce.number().nonnegative().default(0),
+  experientialHours: z.coerce.number().nonnegative().default(0),
+  deliveryMode: z.nativeEnum(DeliveryMode).default(DeliveryMode.IN_PERSON),
+  learningOutcomes: z
+    .array(
+      z.object({
+        code: z.string().trim().min(1).max(24),
+        description: z.string().trim().min(5).max(500),
+      }),
+    )
+    .min(1),
+});
+
+export const reviewCourseVersionSchema = z.object({
+  decision: z.enum(['APPROVED', 'RETURNED_FOR_CORRECTION', 'REJECTED', 'SUSPENDED']),
+  approvedCredits: z.coerce.number().nonnegative().max(40).optional(),
+  reason: z.string().trim().min(5).max(500).optional(),
+});
+
+export const createCourseOfferingSchema = z.object({
+  courseVersionId: z.string().uuid(),
+  academicYearId: z.string().uuid(),
+  semester: z.coerce.number().int().min(1).max(16),
+  capacity: z.coerce.number().int().min(1).max(5000),
+  requiresApproval: z.boolean().default(false),
+  scheduleSlot: z.string().trim().max(64).optional(),
+  isPublished: z.boolean().default(false),
+});
+
+export const createBatchSchema = z.object({
+  courseOfferingId: z.string().uuid(),
+  code: z.string().trim().min(2).max(24).regex(/^[A-Z0-9_-]+$/),
+  capacity: z.coerce.number().int().min(1).max(1000),
+  scheduleSlot: z.string().trim().max(64).optional(),
+  trainerUserId: z.string().uuid().optional(),
+  evaluatorUserId: z.string().uuid().optional(),
+});
+
+export const selectCourseSchema = z.object({
+  studentEnrolmentId: z.string().uuid(),
+  courseOfferingId: z.string().uuid(),
+});
+
+export const allocateBatchSchema = z.object({
+  courseEnrolmentId: z.string().uuid(),
+  batchId: z.string().uuid(),
+  reason: z.string().trim().min(5).max(500).optional(),
+});
+
+export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
+export type CreateInstitutionInput = z.infer<typeof createInstitutionSchema>;
+export type CreateCustomRoleInput = z.infer<typeof createCustomRoleSchema>;
+export type AssignMembershipInput = z.infer<typeof assignMembershipSchema>;
+export type SupportAccessGrantInput = z.infer<typeof supportAccessGrantSchema>;
+export type RegisterStudentInput = z.infer<typeof registerStudentSchema>;
+export type BulkStudentImportInput = z.infer<typeof bulkStudentImportSchema>;
+export type VerifyStudentProfileInput = z.infer<typeof verifyStudentProfileSchema>;
+export type MergeStudentIdentityInput = z.infer<typeof mergeStudentIdentitySchema>;
+export type CreateAcademicYearInput = z.infer<typeof createAcademicYearSchema>;
+export type CreateProgrammeInput = z.infer<typeof createProgrammeSchema>;
+export type CreateCurriculumVersionInput = z.infer<typeof createCurriculumVersionSchema>;
+export type CreateCourseCategoryInput = z.infer<typeof createCourseCategorySchema>;
+export type CreateCourseProposalInput = z.infer<typeof createCourseProposalSchema>;
+export type ReviewCourseVersionInput = z.infer<typeof reviewCourseVersionSchema>;
+export type CreateCourseOfferingInput = z.infer<typeof createCourseOfferingSchema>;
+export type CreateBatchInput = z.infer<typeof createBatchSchema>;
+export type SelectCourseInput = z.infer<typeof selectCourseSchema>;
+export type AllocateBatchInput = z.infer<typeof allocateBatchSchema>;
