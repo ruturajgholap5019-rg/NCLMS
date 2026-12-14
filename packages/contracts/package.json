@@ -7,7 +7,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "echo \"No lint issues in @nclms/contracts\"",
     "test": "echo \"No unit tests in @nclms/contracts\""
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 # NCLMS — Project Status
 
-**Current Phase:** Foundation stabilisation; Phase 7 has not started.
+**Current Phase:** Database integration preparation; Phase 7 has not started.
 **Last Updated:** 2026-12-15
 
 ## Product and Architecture
@@ -9,48 +9,55 @@ NCLMS is a multi-institution academic credit and learning management platform fo
 
 ## Repository and Environment
 
-- The initial repository was entirely untracked on `master`, with no existing commits. The reviewed repository is now captured in the initial Git baseline commit.
-- `pnpm@10.34.10` is pinned in `package.json`; frozen lockfile validation passed across all 10 workspaces.
+- The reviewed initial repository is captured in Git commit `c39f4e4` on `master`.
+- `pnpm@10.34.10` is pinned. Frozen lockfile validation passed across all 10 workspaces.
 - `.env`, `.env.*`, dependencies, generated output, and build/test artifacts are excluded from Git. `.env.example` is the only environment template found. A scan found no common credential patterns in source files.
-- No root `.env` or active database/auth environment is configured.
-- A PostgreSQL client is installed, but no local server listens on port 5432. Docker/Podman and PostgreSQL server binaries are unavailable. No database was created, connected, or migrated.
+- No database or Supabase credentials are configured.
+- PostgreSQL client/pgAdmin tooling exists, but the PostgreSQL server executable and service are absent; localhost port 5432 refuses connections. Docker/Podman are not installed.
+- **Recommended local database option:** install the PostgreSQL Community Windows server using the EDB installer linked by the [official PostgreSQL Windows downloads page](https://www.postgresql.org/download/windows/). It avoids Docker/runtime setup and external credentials, but requires a local-only password and local data directory. Docker is reproducible but Docker Desktop is absent. Supabase Cloud would add a managed external service and credentials, so it needs explicit approval and is not recommended for this disposable local verification step.
 
 ## Phase Implementation and Verification
 
-“Implemented” means code exists for the planned scope; it does not imply integration acceptance or production readiness.
+“Implemented” means code exists for planned scope; it does not imply database integration, end-to-end acceptance, or production readiness.
 
 | Phase | Implementation status | Verification status |
 |---|---|---|
 | 0. Discovery & Architecture | ADRs and product/technical plans present | Documentation reviewed |
-| 1. Engineering Foundation | Monorepo, app/package shells, Prisma schema, health routes, CI | Lint/typecheck/tests pass. App/package builds pass excluding Prisma client regeneration; full build blocked by Windows `EPERM` replacing generated engine DLL. |
-| 2. Design System & Portals | Shared UI package and six portal routes present | Production build passed; root, login and six portal routes returned HTTP 200. No accessibility audit recorded. |
-| 3. Identity & Tenancy | Provider abstraction, guards, memberships, permissions and tenant resolution present | Identity and tenant-scope unit tests pass. No live Supabase or PostgreSQL tenant-isolation integration run. |
-| 4. Student Registry | Student service, identifiers, imports, verification and merge workflows present | Student service unit tests pass. No database-backed import/registration journey run. |
-| 5. Academic Structure & Courses | Academic/course services, versioning and approval workflows present | Unit tests pass. No database-backed approval journey run. |
-| 6. Course Basket & Enrolment | Eligibility, credit caps, timetable checks, waitlisting and batch allocation present | Unit tests pass. No full database-backed enrolment journey run. |
+| 1. Engineering Foundation | Monorepo, app/package shells, Prisma schema, health routes, CI | Lint, typecheck, 47 unit tests, Prisma validation/client generation, and full workspace build pass. API liveness/shutdown pass; DB-backed readiness is correctly degraded. |
+| 2. Design System & Portals | Shared UI package and six portal routes present | Production build and route rendering verified; no accessibility audit recorded |
+| 3. Identity & Tenancy | Provider abstraction, guards, memberships, permissions and tenant resolution present | Unit tests pass; no database-backed tenant isolation or live auth integration |
+| 4. Student Registry | Student services, identifiers, imports, verification and merge workflows present | Unit tests pass; no database-backed registration/import journey |
+| 5. Academic Structure & Courses | Academic/course services, versioning and approval workflows present | Unit tests pass; no database-backed course approval journey |
+| 6. Course Basket & Enrolment | Eligibility, credit caps, timetable checks, waitlisting and batch allocation present | Unit tests pass; no database-backed enrolment journey |
 | 7. Learning Delivery & Attendance | Not started | Not verified |
 | 8–13. Later phases | Pending | Not verified |
 
+## Database Preparation and Integration Status
+
+- `database/prisma/schema.prisma` validates and Prisma Client v6.19.3 generates successfully.
+- No migration files existed. An initial migration was generated from the current Prisma schema at `database/prisma/migrations/20261215000000_initial_schema/migration.sql`. Static review found 13 enums, 23 tables, 20 unique indexes, 25 indexes, and 30 foreign keys; no destructive `DROP`, `TRUNCATE`, or `DELETE` statements. It has **not** been applied.
+- No PostgreSQL server is available, so database connectivity, applying the migration, and database constraints/relationships at runtime are **not verified**. No student data or database was touched.
+- Institution/user, student identifier, tenant-isolation, academic/course approval, credit-limit, timetable, waitlist, and batch-allocation tests remain unit tests using mocks. Database integration and end-to-end verification are pending.
+
 ## Current Validation Results
 
-Commands were run using the pinned pnpm version. The API health check used only a synthetic localhost URL and did not contact real student data.
+Commands used the pinned pnpm version. API failure checks used only a synthetic localhost URL.
 
-- `pnpm lint` — passed. Web ESLint uses the existing Next rules through an ESLint 9 flat config; Prisma schema validation supplies synthetic localhost URLs when none are configured and does not connect to PostgreSQL. Other workspace lint scripts remain explicit no-op placeholders.
-- `pnpm typecheck` — passed across the workspaces.
-- `pnpm test` — passed: **46 tests** (API 33, worker 2, web 4, UI 1, validation 6). API and worker use Jest; web/UI/validation use Vitest. Database integration tests are not implemented and the database script reports that they require configuration.
-- `pnpm build` — failed at `prisma generate` with Windows `EPERM` while replacing `query_engine-windows.dll.node` in ignored `node_modules`.
-- `pnpm --filter '!@nclms/database' -r build` — passed for API, worker, web, and shared packages. Next.js printed a warning that it did not detect its plugin in the flat config; the standalone web lint command passed.
-- `pnpm install --frozen-lockfile --lockfile-only --offline` — passed. A full offline install declined to replace the existing `node_modules` without an interactive confirmation; no clean reinstall was performed.
-- API local startup — passed with an unreachable synthetic localhost PostgreSQL URL. `GET /api/v1/health/live` returned HTTP 200 / `ok`; `GET /api/v1/health/ready` returned HTTP 200 / `degraded` with `config: up`, `database: down`. This verifies runtime startup and DB failure reporting, not successful database connectivity.
-- Worker build and unit tests pass, but the current worker is still a timer-only skeleton and does not process outbox records.
-- Database — schema validates; connection and migration remain unverified because no local PostgreSQL server is available. No migrations were run.
+- `pnpm lint` — passed. ESLint 9 checks web, API, worker, shared package source, and database scripts with Next, TypeScript, React, Hooks, and accessibility rules. Database lint validates Prisma. Placeholder lint scripts were removed.
+- `pnpm typecheck` — passed across workspaces; database typecheck validates the Prisma schema.
+- `pnpm test` — passed: **47 tests** (API 34, worker 2, web 4, UI 1, validation 6). API/worker use Jest; web/UI/validation use Vitest. `contracts` and `types` currently have no test files. No database integration test suite exists yet.
+- `pnpm build` — passed across all workspaces, including Prisma Client generation and Next.js production build.
+- `pnpm db:validate` — passed; validation uses synthetic localhost URLs only when environment variables are absent and does not connect.
+- `pnpm db:generate` — passed.
+- API runtime with unreachable local PostgreSQL URL — `/api/v1/health/live` returned HTTP 200 / `ok`; `/api/v1/health/ready` returned HTTP 503 / `degraded`, `config: up`, `database: down`. The API started independently of PostgreSQL. Ctrl+C shutdown ended the process; port 4403 was no longer listening and no Node process retained the Prisma query-engine DLL.
+- The previous Prisma `EPERM` was caused by stale Node PID 22360 holding `query_engine-windows.dll.node` open. The DLL was writable and not read-only. After stopping that stale API process, Prisma generation and the full build passed without deleting dependencies or generated files.
 
 ## Blockers and Next Actions
 
-1. Provide an explicitly disposable local PostgreSQL server/database, then verify connection and migrations against that target only.
-2. Resolve the Prisma engine DLL replacement issue (likely file locking/Windows environment) and rerun the full workspace build.
-3. Configure local Supabase Auth only if live authentication integration testing is required; current unit tests do not contact it.
-4. Add or run database-backed tenant-isolation and Phase 4–6 journey tests before treating those phases as acceptance-complete.
-5. Keep Phase 7 paused until foundation integration verification is complete.
+1. Approve/provide a local PostgreSQL server and local-only development password, or select another explicitly disposable database option.
+2. Apply the initial migration only to the confirmed disposable development database; verify connection, schema constraints, and relations.
+3. Add/run database integration tests for Phases 3–6, including tenant isolation and successful/failed academic workflows.
+4. Configure Supabase only if live authentication integration is required; no external service or credentials are currently configured.
+5. Keep Phase 7 paused until database-backed verification is complete.
 
-**Production readiness:** Not claimed. Existing Phase 2–6 modules are implemented and unit-tested, but are not yet ready to rely on as database-integrated Phase 7 foundations.
+**Production readiness:** Not claimed. Existing Phase 2–6 modules are implemented and unit-tested, but are not database-integrated or end-to-end verified.

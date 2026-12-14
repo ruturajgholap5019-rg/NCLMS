@@ -7,7 +7,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "echo \"No lint issues in @nclms/validation\"",
     "test": "vitest run src"
   },
   "dependencies": {

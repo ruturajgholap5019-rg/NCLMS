@@ -6,7 +6,6 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "echo \"No lint issues in @nclms/api\"",
     "test": "jest --runInBand --config jest.config.js"
   },
   "dependencies": {

@@ -6,7 +6,6 @@
     "dev": "tsx watch src/main.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "echo \"No lint issues in @nclms/worker\"",
     "test": "jest --runInBand --config jest.config.js"
   },
   "dependencies": {

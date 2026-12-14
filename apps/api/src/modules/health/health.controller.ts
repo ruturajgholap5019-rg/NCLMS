@@ -1,4 +1,5 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import type { HealthStatus } from '@nclms/contracts';
 import { HealthService } from './health.service';
 
@@ -12,7 +13,9 @@ export class HealthController {
   }
 
   @Get('ready')
-  getReadiness(): Promise<HealthStatus> {
-    return this.healthService.getReadiness();
+  async getReadiness(@Res({ passthrough: true }) response: Response): Promise<HealthStatus> {
+    const readiness = await this.healthService.getReadiness();
+    response.status(readiness.status === 'ok' ? 200 : 503);
+    return readiness;
   }
 }

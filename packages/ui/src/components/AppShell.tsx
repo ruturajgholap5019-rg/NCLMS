@@ -121,7 +121,12 @@ export function AppShell({
             </div>
             {renderNav()}
           </div>
-          <div className="flex-1 bg-ink/40" onClick={() => setMobileMenuOpen(false)} />
+          <button
+            type="button"
+            className="flex-1 cursor-default bg-ink/40"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileMenuOpen(false)}
+          />
         </div>
       ) : null}
 

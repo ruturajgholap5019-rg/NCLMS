@@ -7,6 +7,7 @@ import { HttpExceptionFilter } from './common/http-exception.filter';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
   const prefix = process.env.API_PREFIX ?? 'api/v1';
 
   app.setGlobalPrefix(prefix);
