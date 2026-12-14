@@ -43,6 +43,7 @@ const jestArgs = [
   'jest.config.js',
   '--runTestsByPath',
   'src/integration/database.integration.spec.ts',
+  'src/integration/authentication.integration.spec.ts',
 ];
 const result = spawnSync(
   isWindows ? process.env.ComSpec || 'cmd.exe' : 'corepack',

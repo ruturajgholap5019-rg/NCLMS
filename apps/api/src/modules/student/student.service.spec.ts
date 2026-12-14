@@ -35,8 +35,13 @@ describe('StudentService', () => {
   };
 
   let prismaMock: {
-    student: { findFirst: jest.Mock; create: jest.Mock; update: jest.Mock };
-    studentIdentifier: { findFirst: jest.Mock; createMany: jest.Mock };
+    student: { findFirst: jest.Mock; findUnique: jest.Mock; create: jest.Mock; update: jest.Mock };
+    studentIdentifier: {
+      findFirst: jest.Mock;
+      findMany: jest.Mock;
+      createMany: jest.Mock;
+      updateMany: jest.Mock;
+    };
     studentEnrolment: {
       findFirst: jest.Mock;
       findUnique: jest.Mock;
@@ -47,6 +52,7 @@ describe('StudentService', () => {
       updateMany: jest.Mock;
     };
     bulkImportJob: { create: jest.Mock };
+    $queryRaw: jest.Mock;
     $transaction: jest.Mock;
   };
   let auditMock: { record: jest.Mock };
@@ -56,12 +62,15 @@ describe('StudentService', () => {
     prismaMock = {
       student: {
         findFirst: jest.fn().mockResolvedValue(null),
+        findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn(({ data }) => Promise.resolve({ id: 'stu-1', ...data })),
         update: jest.fn(({ where, data }) => Promise.resolve({ id: where.id, ...data })),
       },
       studentIdentifier: {
         findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       studentEnrolment: {
         findFirst: jest.fn().mockResolvedValue(null),
@@ -75,6 +84,7 @@ describe('StudentService', () => {
       bulkImportJob: {
         create: jest.fn(({ data }) => Promise.resolve({ id: 'job-1', ...data })),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn(async (cb: (tx: typeof prismaMock) => Promise<unknown>) => cb(prismaMock)),
     };
     auditMock = { record: jest.fn().mockResolvedValue(undefined) };

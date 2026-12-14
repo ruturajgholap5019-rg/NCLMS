@@ -345,6 +345,116 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
       expect(persistedVersion.approvedCredits).toBe(6);
       expect(persistedIdentifier.issuingInstitutionId).toBe(collegeA.id);
       expect(await prisma.auditLog.count({ where: { institutionId: collegeA.id } })).toBeGreaterThan(0);
+
+      const bulkJob = await students.bulkImportStudents(principalA, tenantA, {
+        fileName: `synthetic-${suffix}.csv`,
+        rows: [
+          { fullName: `Bulk Student ${suffix}`, email: `bulk-${suffix}@example.invalid`, admissionYear: 2026, academicYear: '2026-27' },
+          { fullName: `Duplicate ${suffix}`, email: `a-${suffix}@example.invalid`, admissionYear: 2026, academicYear: '2026-27' },
+          { fullName: 'X', admissionYear: 'invalid', academicYear: 'bad' },
+        ],
+      });
+      expect(bulkJob.createdCount).toBe(1);
+      expect(bulkJob.duplicateCount).toBe(1);
+      expect(bulkJob.errorCount).toBe(1);
+
+      await prisma.student.update({
+        where: { id: capacityStudent.student.id },
+        data: { userId: `historical-user-${suffix}` },
+      });
+      const sourceOriginalId = capacityStudent.student.nclmsStudentId;
+      const preMergeAuditCount = await prisma.auditLog.count({
+        where: { entityType: 'Student', entityId: capacityStudent.student.id },
+      });
+      const mergedSource = await students.mergeDuplicateStudents(principalA, tenantA, {
+        sourceStudentId: capacityStudent.student.id,
+        targetStudentId: studentA.student.id,
+        reason: 'Synthetic duplicate identity acceptance test',
+      });
+      expect(mergedSource.mergedIntoStudentId).toBe(studentA.student.id);
+      expect(mergedSource.nclmsStudentId).toBe(sourceOriginalId);
+      expect(mergedSource.userId).toBe(`historical-user-${suffix}`);
+      expect(await prisma.studentIdentifier.count({ where: { studentId: capacityStudent.student.id } })).toBe(0);
+      expect(await prisma.studentIdentifier.count({ where: { studentId: studentA.student.id } })).toBeGreaterThanOrEqual(2);
+      expect(await prisma.studentEnrolment.findUniqueOrThrow({ where: { id: capacityStudent.enrolment.id } })).toMatchObject({
+        studentId: studentA.student.id,
+        curriculumVersionId: curriculum.id,
+      });
+      expect(await prisma.courseEnrolment.findFirst({ where: { studentEnrolmentId: capacityStudent.enrolment.id, courseOfferingId: courseD.offering.id } })).not.toBeNull();
+      expect(await prisma.auditLog.count({ where: { entityType: 'Student', entityId: capacityStudent.student.id } })).toBe(preMergeAuditCount);
+      const mergeAuditCount = await prisma.auditLog.count({
+        where: { action: 'STUDENT_IDENTITY_MERGED', entityId: studentA.student.id },
+      });
+      expect(mergeAuditCount).toBe(1);
+      await students.mergeDuplicateStudents(principalA, tenantA, {
+        sourceStudentId: capacityStudent.student.id,
+        targetStudentId: studentA.student.id,
+        reason: 'Idempotent retry of successful synthetic merge',
+      });
+      await Promise.all([
+        students.mergeDuplicateStudents(principalA, tenantA, {
+          sourceStudentId: capacityStudent.student.id,
+          targetStudentId: studentA.student.id,
+          reason: 'Concurrent idempotent retry one',
+        }),
+        students.mergeDuplicateStudents(principalA, tenantA, {
+          sourceStudentId: capacityStudent.student.id,
+          targetStudentId: studentA.student.id,
+          reason: 'Concurrent idempotent retry two',
+        }),
+      ]);
+      expect(await prisma.auditLog.count({
+        where: { action: 'STUDENT_IDENTITY_MERGED', entityId: studentA.student.id },
+      })).toBe(mergeAuditCount);
+
+      const createMergePair = async (tag: string) => {
+        const source = await prisma.student.create({
+          data: { nclmsStudentId: `NCLMS-MERGE-${tag}-${suffix}`, fullName: `Merge source ${tag} ${suffix}` },
+        });
+        const target = await prisma.student.create({
+          data: { nclmsStudentId: `NCLMS-MERGE-TARGET-${tag}-${suffix}`, fullName: `Merge target ${tag} ${suffix}` },
+        });
+        const [sourceEnrolment, targetEnrolment] = await Promise.all([
+          prisma.studentEnrolment.create({ data: { studentId: source.id, institutionId: collegeA.id, admissionYear: 2026, academicYear: '2026-27' } }),
+          prisma.studentEnrolment.create({ data: { studentId: target.id, institutionId: collegeA.id, admissionYear: 2026, academicYear: '2026-27' } }),
+        ]);
+        return { source, target, sourceEnrolment, targetEnrolment };
+      };
+
+      const conflictPair = await createMergePair('CONFLICT');
+      const conflictingIdentifier = {
+        type: StudentIdentifierType.APAAR_ID,
+        value: `SHARED-${suffix}`,
+        issuingInstitutionId: null,
+      };
+      await prisma.studentIdentifier.create({ data: { ...conflictingIdentifier, studentId: conflictPair.source.id } });
+      await prisma.studentIdentifier.create({ data: { ...conflictingIdentifier, studentId: conflictPair.target.id } });
+      await expect(students.mergeDuplicateStudents(principalA, tenantA, {
+        sourceStudentId: conflictPair.source.id,
+        targetStudentId: conflictPair.target.id,
+        reason: 'Conflict must preserve both student identities',
+      })).rejects.toBeInstanceOf(ConflictException);
+      expect((await prisma.student.findUniqueOrThrow({ where: { id: conflictPair.source.id } })).mergedIntoStudentId).toBeNull();
+      expect(await prisma.studentEnrolment.findUniqueOrThrow({ where: { id: conflictPair.sourceEnrolment.id } })).toMatchObject({ studentId: conflictPair.source.id });
+      expect(await prisma.studentIdentifier.count({ where: { studentId: conflictPair.source.id } })).toBe(1);
+
+      const rollbackPair = await createMergePair('ROLLBACK');
+      const rollbackIdentifier = await prisma.studentIdentifier.create({
+        data: { studentId: rollbackPair.source.id, type: StudentIdentifierType.ABC_ACCOUNT_REF, value: `ROLLBACK-${suffix}`, issuingInstitutionId: collegeA.id },
+      });
+      const auditFailure = {
+        record: audit.record.bind(audit),
+        recordInTransaction: async () => { throw new Error('injected audit write failure'); },
+      } as unknown as AuditService;
+      const failingMergeService = new StudentService(prisma, auditFailure);
+      await expect(failingMergeService.mergeDuplicateStudents(principalA, tenantA, {
+        sourceStudentId: rollbackPair.source.id,
+        targetStudentId: rollbackPair.target.id,
+        reason: 'Injected audit failure must roll back all writes',
+      })).rejects.toThrow('injected audit write failure');
+      expect((await prisma.student.findUniqueOrThrow({ where: { id: rollbackPair.source.id } })).mergedIntoStudentId).toBeNull();
+      expect(await prisma.studentIdentifier.findUniqueOrThrow({ where: { id: rollbackIdentifier.id } })).toMatchObject({ studentId: rollbackPair.source.id });
+      expect(await prisma.studentEnrolment.findUniqueOrThrow({ where: { id: rollbackPair.sourceEnrolment.id } })).toMatchObject({ studentId: rollbackPair.source.id });
     },
     120_000,
   );

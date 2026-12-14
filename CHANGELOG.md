@@ -4,6 +4,16 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 6.5 Authentication and Integration Acceptance
+- Made student identity merge transactional and append-audited: stable ordered `FOR UPDATE` row locks serialize concurrent attempts; existing identifier collisions return a conflict; all student identifiers and enrolments move to the surviving record; source ID, user mapping and merged relationship remain; audit and data changes commit/rollback together; same-target retries are idempotent.
+- Added database integration coverage for bulk import success/duplicate/invalid rows; merge history preservation through enrolment/course records; identifier collision rejection; idempotent/concurrent retry; and rollback when the transactional audit write fails.
+- Added authenticated Nest HTTP integration coverage using an in-memory controlled `AuthProvider` override only in the test module. The production provider binding remains `SupabaseAuthProvider`.
+- Authentication API checks cover missing bearer token, invalid token, unknown database identity, university governance, college access, cross-college denial, provider own/cross-provider access, evaluator cross-tenant and role denial, student administrative-route denial, course permission denial, invalid/missing tenant path, URL scope manipulation, and HTTP liveness/readiness.
+- Reviewed the Prisma graph: Student currently has direct relations only to identifiers and enrolments; course history is attached through preserved enrolment IDs. Attendance, assessment, activity, credit, and document relations do not exist in the current schema and therefore were not merge-tested.
+- Reviewed worker scope: current worker validates a poll interval and starts/stops an empty timer. It does not consume PostgreSQL outbox rows, lease, dispatch, retry, or mark events complete. PostgreSQL transactional outbox remains the architecture; no Redis/BullMQ dependency was added.
+- Acceptance limitation: no student self-service endpoint exists, and no evaluator/assessment endpoint enforces `Batch.evaluatorUserId`. Tests verify role and tenant denial on existing routes; these requested specialized access flows remain unimplemented. Supabase authentication and browser E2E remain unverified.
+- `corepack pnpm db:integration`: 2 suites / 2 tests passed against disposable `nclms_dev`. `corepack pnpm lint`, `typecheck`, `test`, and `build` passed; default unit run: 47 passed, 2 opt-in integration tests skipped.
+
 ### Added
 - Added an opt-in PostgreSQL service integration test at `apps/api/src/integration/database.integration.spec.ts` covering institution and membership relations, identity resolution, university governance, cross-college isolation, student registration/identifiers/verification, academic structure, course approval, basket eligibility, credit and timetable rejection, waitlisting, batch allocation, and database uniqueness.
 - Added `corepack pnpm db:integration`, guarded to loopback `nclms_dev` only. Test records are synthetic and retained in the disposable database.

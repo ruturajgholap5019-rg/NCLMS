@@ -364,48 +364,120 @@ export class StudentService {
       throw new BadRequestException('Source and target student IDs must be different');
     }
 
-    const [sourceEnrolment, targetEnrolment] = await Promise.all([
-      this.prisma.studentEnrolment.findFirst({
-        where: { studentId: sourceStudentId, institutionId: tenant.institutionId },
-      }),
-      this.prisma.studentEnrolment.findFirst({
-        where: { studentId: targetStudentId, institutionId: tenant.institutionId },
-      }),
-    ]);
+    return this.prisma.$transaction(async (tx) => {
+      // Lock in stable order to serialize competing merges and prevent deadlocks.
+      const lockIds = [sourceStudentId, targetStudentId].sort();
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "Student" WHERE id IN (${lockIds[0]}, ${lockIds[1]})
+        ORDER BY id FOR UPDATE
+      `;
+      if (locked.length !== 2) {
+        throw new ForbiddenException(
+          'Both student records must belong to the active institution for identity merge',
+        );
+      }
 
-    if (!sourceEnrolment || !targetEnrolment) {
-      throw new ForbiddenException(
-        'Both student records must belong to the active institution for identity merge',
+      const [source, target] = await Promise.all([
+        tx.student.findUnique({ where: { id: sourceStudentId } }),
+        tx.student.findUnique({ where: { id: targetStudentId } }),
+      ]);
+
+      if (!source || !target) {
+        throw new ForbiddenException(
+          'Both student records must belong to the active institution for identity merge',
+        );
+      }
+      if (source.mergedIntoStudentId === targetStudentId) {
+        const [sourceHistory, targetEnrolment] = await Promise.all([
+          tx.studentEnrolment.findFirst({
+            where: { studentId: sourceStudentId, institutionId: tenant.institutionId },
+          }),
+          tx.studentEnrolment.findFirst({
+            where: { studentId: targetStudentId, institutionId: tenant.institutionId },
+          }),
+        ]);
+        if (sourceHistory || !targetEnrolment) {
+          throw new ForbiddenException(
+            'Both student records must belong to the active institution for identity merge',
+          );
+        }
+        return source;
+      }
+      if (source.mergedIntoStudentId) {
+        throw new ConflictException('Source student has already been merged into another record');
+      }
+      if (target.mergedIntoStudentId) {
+        throw new ConflictException('Target student is already merged into another record');
+      }
+
+      const [sourceEnrolment, targetEnrolment] = await Promise.all([
+        tx.studentEnrolment.findFirst({
+          where: { studentId: sourceStudentId, institutionId: tenant.institutionId },
+        }),
+        tx.studentEnrolment.findFirst({
+          where: { studentId: targetStudentId, institutionId: tenant.institutionId },
+        }),
+      ]);
+      if (!sourceEnrolment || !targetEnrolment) {
+        throw new ForbiddenException(
+          'Both student records must belong to the active institution for identity merge',
+        );
+      }
+
+      const [sourceIdentifiers, targetIdentifiers, sourceEnrolments] = await Promise.all([
+        tx.studentIdentifier.findMany({ where: { studentId: sourceStudentId } }),
+        tx.studentIdentifier.findMany({ where: { studentId: targetStudentId } }),
+        tx.studentEnrolment.findMany({
+          where: { studentId: sourceStudentId },
+          select: { id: true },
+        }),
+      ]);
+      const targetKeys = new Set(
+        targetIdentifiers.map((item) =>
+          JSON.stringify([item.type, item.value, item.issuingInstitutionId]),
+        ),
       );
-    }
+      const conflict = sourceIdentifiers.find((item) =>
+        targetKeys.has(JSON.stringify([item.type, item.value, item.issuingInstitutionId])),
+      );
+      if (conflict) {
+        throw new ConflictException(
+          `Cannot merge: target already has identifier ${conflict.type} (${conflict.value})`,
+        );
+      }
 
-    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.studentIdentifier.updateMany({
+        where: { studentId: sourceStudentId },
+        data: { studentId: targetStudentId },
+      });
+      await tx.studentEnrolment.updateMany({
+        where: { studentId: sourceStudentId },
+        data: { studentId: targetStudentId },
+      });
       const mergedSource = await tx.student.update({
         where: { id: sourceStudentId },
         data: { mergedIntoStudentId: targetStudentId },
       });
 
-      await tx.studentEnrolment.updateMany({
-        where: { studentId: sourceStudentId, institutionId: tenant.institutionId },
-        data: { studentId: targetStudentId },
+      await this.auditService.recordInTransaction(tx, {
+        actorUserId: principal.userId,
+        actorRole: tenant.roleCode,
+        institutionId: tenant.institutionId,
+        action: 'STUDENT_IDENTITY_MERGED',
+        entityType: 'Student',
+        entityId: targetStudentId,
+        previousValue: { sourceStudentId, sourceNclmsStudentId: source.nclmsStudentId },
+        newValue: {
+          sourceStudentId,
+          targetStudentId,
+          movedIdentifierIds: sourceIdentifiers.map((item) => item.id),
+          movedEnrolmentIds: sourceEnrolments.map((row) => row.id),
+        },
+        reason,
+        requestId,
       });
 
       return mergedSource;
     });
-
-    await this.auditService.record({
-      actorUserId: principal.userId,
-      actorRole: tenant.roleCode,
-      institutionId: tenant.institutionId,
-      action: 'STUDENT_IDENTITY_MERGED',
-      entityType: 'Student',
-      entityId: targetStudentId,
-      previousValue: { sourceStudentId },
-      newValue: { mergedIntoStudentId: targetStudentId },
-      reason,
-      requestId,
-    });
-
-    return result;
   }
 }
