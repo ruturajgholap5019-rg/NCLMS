@@ -1,4 +1,4 @@
-import { ForbiddenException, ConflictException, BadRequestException } from '@nestjs/common';
+import { ForbiddenException, ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditService } from '../modules/audit/audit.service';
 import { AcademicService } from '../modules/academic/academic.service';
@@ -7,6 +7,7 @@ import { EnrolmentService } from '../modules/enrolment/enrolment.service';
 import { IdentityService } from '../modules/identity/identity.service';
 import { InstitutionService } from '../modules/institution/institution.service';
 import { StudentService } from '../modules/student/student.service';
+import { ActivityService } from '../modules/activity/activity.service';
 import {
   DeliveryMode,
   InstitutionType,
@@ -273,6 +274,156 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
       const courseC = await createOffering('COURSEC', 2, 'MON-10:00');
       const courseD = await createOffering('COURSED', 2, 'FRI-10:00', 1);
       const courseE = await createOffering('COURSEE', 1, 'SAT-10:00', 20, true);
+
+      const activities = new ActivityService(prisma, audit);
+      await expect(
+        activities.createActivity(principalA, tenantA, {
+          code: `NOPOL_${suffix}`,
+          title: 'Unreferenced later-review activity',
+          activityType: 'EXPERIENTIAL',
+          eligibleForLaterAcademicReview: true,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      const activity = await activities.createActivity(principalA, tenantA, {
+        code: `ACT_${suffix}`,
+        courseVersionId: courseA.approved.id,
+        title: `Synthetic practical activity ${suffix}`,
+        description: 'Synthetic activity record for integration verification',
+        activityType: 'PRACTICAL',
+        deliveryFormat: 'LAB',
+        minimumHours: 1,
+        maximumHours: 4,
+        completionCriteria: 'Complete the recorded practical task',
+        participationMethod: 'FACULTY_VERIFICATION',
+        eligibleForLaterAcademicReview: false,
+      });
+      const activityV1 = activity.versions[0]!;
+      expect(activityV1.status).toBe('DRAFT');
+      const outcomeA = await prisma.learningOutcome.findFirstOrThrow({
+        where: { courseVersionId: courseA.approved.id },
+      });
+      const outcomeB = await prisma.learningOutcome.findFirstOrThrow({
+        where: { courseVersionId: courseB.approved.id },
+      });
+      const mapping = await activities.addOutcomeMapping(principalA, tenantA, activity.id, activityV1.id, {
+        learningOutcomeId: outcomeA.id,
+      });
+      expect(mapping.learningOutcome.courseVersionId).toBe(courseA.approved.id);
+      await expect(
+        activities.addOutcomeMapping(principalA, tenantA, activity.id, activityV1.id, {
+          learningOutcomeId: outcomeA.id,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        activities.addOutcomeMapping(principalA, tenantA, activity.id, activityV1.id, {
+          learningOutcomeId: outcomeB.id,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(activities.getActivity(tenantB, activity.id)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        activities.createActivity(principalB, tenantB, {
+          code: `CROSS_${suffix}`,
+          courseVersionId: courseA.approved.id,
+          title: 'Cross-tenant course activity',
+          activityType: 'PRACTICAL',
+          eligibleForLaterAcademicReview: false,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      await activities.updateDraftVersion(principalA, tenantA, activity.id, activityV1.id, {
+        maximumHours: 5,
+      });
+      const submittedV1 = await activities.submitVersion(principalA, tenantA, activity.id, activityV1.id);
+      expect(submittedV1.status).toBe('SUBMITTED');
+      await expect(
+        activities.updateDraftVersion(principalA, tenantA, activity.id, activityV1.id, { title: 'Mutated submitted version' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      const approvedV1 = await activities.reviewVersion(principalA, tenantA, activity.id, activityV1.id, {
+        decision: 'APPROVED',
+      });
+      expect(approvedV1.status).toBe('APPROVED');
+      const activeV1 = await activities.activateVersion(principalA, tenantA, activity.id, activityV1.id);
+      expect(activeV1.status).toBe('ACTIVE');
+
+      const version2 = await activities.createVersion(principalA, tenantA, activity.id, {
+        courseVersionId: courseA.approved.id,
+        title: `Revised practical activity ${suffix}`,
+        activityType: 'PRACTICAL',
+        minimumHours: 2,
+        maximumHours: 6,
+        eligibleForLaterAcademicReview: false,
+      });
+      expect(version2.version.versionNumber).toBe(2);
+      expect(version2.version.status).toBe('DRAFT');
+      await expect(
+        activities.updateDraftVersion(principalA, tenantA, activity.id, activityV1.id, { title: 'Change approved history' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      const activityHistory = await activities.getActivity(tenantA, activity.id);
+      expect(activityHistory.versions.map((version) => version.status)).toEqual(['DRAFT', 'ACTIVE']);
+      expect(activityHistory.versions).toHaveLength(2);
+      expect(activityHistory.versions[1]!.outcomeMappings).toHaveLength(1);
+      await activities.submitVersion(principalA, tenantA, activity.id, version2.version.id);
+      await activities.reviewVersion(principalA, tenantA, activity.id, version2.version.id, { decision: 'APPROVED' });
+      await expect(
+        activities.activateVersion(principalA, tenantA, activity.id, version2.version.id),
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        activities.suspendVersion(principalA, tenantA, activity.id, activityV1.id, ''),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      const suspendedV1 = await activities.suspendVersion(
+        principalA,
+        tenantA,
+        activity.id,
+        activityV1.id,
+        'Synthetic integration suspension reason',
+      );
+      expect(suspendedV1.status).toBe('SUSPENDED');
+      const activeV2 = await activities.activateVersion(principalA, tenantA, activity.id, version2.version.id);
+      expect(activeV2.status).toBe('ACTIVE');
+      const archivedV1 = await activities.archiveVersion(
+        principalA,
+        tenantA,
+        activity.id,
+        activityV1.id,
+        'Synthetic integration archive reason',
+      );
+      expect(archivedV1.status).toBe('ARCHIVED');
+
+      const rejected = await activities.createActivity(principalA, tenantA, {
+        code: `REJ_${suffix}`,
+        title: 'Synthetic rejected activity',
+        activityType: 'FIELD',
+        eligibleForLaterAcademicReview: false,
+      });
+      const rejectedV1 = rejected.versions[0]!;
+      await activities.submitVersion(principalA, tenantA, rejected.id, rejectedV1.id);
+      await expect(
+        activities.reviewVersion(principalA, tenantA, rejected.id, rejectedV1.id, { decision: 'REJECTED' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      const rejectedVersion = await activities.reviewVersion(principalA, tenantA, rejected.id, rejectedV1.id, {
+        decision: 'REJECTED',
+        reason: 'Synthetic policy review rejection',
+      });
+      expect(rejectedVersion.status).toBe('REJECTED');
+      expect(await prisma.auditLog.count({ where: { entityType: 'ActivityBankVersion', entityId: activityV1.id } })).toBeGreaterThan(0);
+
+      const policyReferenced = await activities.createActivity(principalA, tenantA, {
+        code: `POLICY_${suffix}`,
+        title: 'Policy-referenced learning activity',
+        activityType: 'EXPERIENTIAL',
+        eligibleForLaterAcademicReview: true,
+        eligibilityPolicyReference: `Synthetic institution policy ${suffix}`,
+      });
+      const policyVersion = policyReferenced.versions[0]!;
+      await activities.submitVersion(principalA, tenantA, policyReferenced.id, policyVersion.id);
+      const policyApproved = await activities.reviewVersion(principalA, tenantA, policyReferenced.id, policyVersion.id, {
+        decision: 'APPROVED',
+      });
+      expect(policyApproved).toMatchObject({
+        eligibleForLaterAcademicReview: true,
+        eligibilityPolicyReference: `Synthetic institution policy ${suffix}`,
+        status: 'APPROVED',
+      });
 
       const basket = await enrolments.getCourseBasket(tenantA, studentA.enrolment.id);
       const testOfferings = [courseA, courseB, courseC, courseD, courseE].map(

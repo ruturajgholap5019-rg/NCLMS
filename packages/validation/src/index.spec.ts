@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createCustomRoleSchema,
   createInstitutionSchema,
+  createActivityBankItemSchema,
   institutionSlugSchema,
   paginationQuerySchema,
   supportAccessGrantSchema,
@@ -75,5 +76,50 @@ describe('supportAccessGrantSchema', () => {
         durationMinutes: 60,
       }),
     ).toThrow();
+  });
+});
+
+describe('createActivityBankItemSchema', () => {
+  it('keeps academic hour bounds configurable and defaults later credit review off', () => {
+    const activity = createActivityBankItemSchema.parse({
+      code: 'FIELD-01',
+      title: 'Community field activity',
+      activityType: 'FIELD',
+      minimumHours: 2,
+      maximumHours: 5,
+    });
+    expect(activity.eligibleForLaterAcademicReview).toBe(false);
+    expect(activity.minimumHours).toBe(2);
+  });
+
+  it('rejects invalid code and reversed configured hour bounds', () => {
+    expect(() => createActivityBankItemSchema.parse({
+      code: 'bad code',
+      title: 'Field activity',
+      activityType: 'FIELD',
+    })).toThrow();
+    expect(() => createActivityBankItemSchema.parse({
+      code: 'FIELD-02',
+      title: 'Field activity',
+      activityType: 'FIELD',
+      minimumHours: 6,
+      maximumHours: 2,
+    })).toThrow();
+  });
+
+  it('requires a policy reference before enabling later academic review eligibility', () => {
+    expect(() => createActivityBankItemSchema.parse({
+      code: 'REVIEW-01',
+      title: 'Reviewable learning activity',
+      activityType: 'EXPERIENTIAL',
+      eligibleForLaterAcademicReview: true,
+    })).toThrow();
+    expect(createActivityBankItemSchema.parse({
+      code: 'REVIEW-02',
+      title: 'Reviewable learning activity',
+      activityType: 'EXPERIENTIAL',
+      eligibleForLaterAcademicReview: true,
+      eligibilityPolicyReference: 'College policy reference 2026-01',
+    }).eligibleForLaterAcademicReview).toBe(true);
   });
 });

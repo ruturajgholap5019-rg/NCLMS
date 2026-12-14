@@ -4,6 +4,20 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 7.0 Discovery and Design Proposal
+- Inspected the current Prisma schema, existing course/enrolment/identity boundaries, authorization guards, shared validation patterns, and Phase 7 plan.
+- Added `docs/phase-7-design-proposal.md` with proposed data relationships, authorization scopes, sub-phase delivery order, policy decisions, and verification gates.
+- The reviewed 7.0 proposal is complete; later sub-phases remain separately scoped.
+
+### Phase 7.1 Activity Bank and Learning-Outcome Mapping
+- Added the institution-scoped `ActivityBankItem`, immutable `ActivityBankVersion` lifecycle, `ActivityOutcomeMapping` relation, and Prisma migrations `20261215120000_phase_7_1_activity_bank` and `20261215121500_phase_7_1_policy_reference`.
+- Added authenticated API routes, `activity:read`, `activity:write`, and `activity:approve` permissions, shared Zod request validation, tenant checks, same-course-version outcome constraints, version row locking, one-active-version enforcement, and transactional audit records.
+- Later academic-review eligibility defaults off and requires an institutional policy citation and explicit approval. NCLMS records the citation; it does not validate the underlying external policy or award credits.
+- Added service, validation, PostgreSQL, and authenticated HTTP tests for lifecycle transitions, version immutability, tenant boundaries, outcome mapping, reasons, policy references, and audit behavior.
+- Updated `PROJECT_STATUS.md`, `ROADMAP.md`, and the Phase 7 design record. No portal UI, browser E2E, session delivery, QR attendance, or student activity-log functionality was implemented in this sub-phase.
+- Files changed: `apps/api/scripts/test-database-integration.mjs`; `apps/api/src/app.module.ts`; `apps/api/src/integration/authentication.integration.spec.ts`; `apps/api/src/integration/database.integration.spec.ts`; `apps/api/src/modules/activity/activity.controller.ts`; `apps/api/src/modules/activity/activity.module.ts`; `apps/api/src/modules/activity/activity.service.ts`; `apps/api/src/modules/activity/activity.service.spec.ts`; `database/prisma/schema.prisma`; `database/prisma/migrations/20261215120000_phase_7_1_activity_bank/migration.sql`; `database/prisma/migrations/20261215121500_phase_7_1_policy_reference/migration.sql`; `database/prisma/migrations/migration_lock.toml`; `packages/types/src/index.ts`; `packages/validation/src/index.ts`; `packages/validation/src/index.spec.ts`; `docs/phase-7-design-proposal.md`; `PROJECT_STATUS.md`; `ROADMAP.md`; `CHANGELOG.md`.
+- Commands and results: `corepack pnpm lint` and `corepack pnpm typecheck` passed; `corepack pnpm test` — 55 passed, 3 opt-in integration tests skipped; `corepack pnpm build` passed; `corepack pnpm db:validate` and `corepack pnpm db:generate` passed; `corepack pnpm db:integration` — 2 suites / 3 tests passed against disposable `nclms_dev`. Prisma `migrate dev --create-only` generated each reviewed migration; `migrate deploy` applied them to loopback `nclms_dev`.
+
 ### Phase 6.5 Authentication and Integration Acceptance
 - Made student identity merge transactional and append-audited: stable ordered `FOR UPDATE` row locks serialize concurrent attempts; existing identifier collisions return a conflict; all student identifiers and enrolments move to the surviving record; source ID, user mapping and merged relationship remain; audit and data changes commit/rollback together; same-target retries are idempotent.
 - Added database integration coverage for bulk import success/duplicate/invalid rows; merge history preservation through enrolment/course records; identifier collision rejection; idempotent/concurrent retry; and rollback when the transactional audit write fails.

@@ -68,7 +68,7 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
       return token;
     };
 
-    const [universityToken, collegeAToken, collegeBToken, studentToken, providerToken, providerBToken, evaluatorToken, noCoursePermissionToken] = await Promise.all([
+    const [universityToken, collegeAToken, collegeBToken, studentToken, providerToken, providerBToken, evaluatorToken, noCoursePermissionToken, activityManagerToken] = await Promise.all([
       createIdentity('university-admin', university.id, PortalScope.UNIVERSITY, [PERMISSIONS.INSTITUTION_READ]),
       createIdentity('college-admin-a', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.STUDENT_READ, PERMISSIONS.STUDENT_WRITE, PERMISSIONS.COURSE_READ, PERMISSIONS.COURSE_WRITE]),
       createIdentity('college-admin-b', collegeB.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ]),
@@ -77,6 +77,7 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
       createIdentity('provider-b', providerB.id, PortalScope.EXTERNAL_PROVIDER, [PERMISSIONS.INSTITUTION_READ]),
       createIdentity('evaluator', evaluator.id, PortalScope.EVALUATOR, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.ASSESSMENT_EVALUATE]),
       createIdentity('college-reader', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.COURSE_READ]),
+      createIdentity('activity-manager', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.ACTIVITY_READ, PERMISSIONS.ACTIVITY_WRITE, PERMISSIONS.ACTIVITY_APPROVE]),
     ]);
 
     moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -111,6 +112,7 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
         providerBToken,
         evaluatorToken,
         noCoursePermissionToken,
+        activityManagerToken,
       }),
       email: '',
     });
@@ -197,5 +199,64 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
       method: 'POST', body: JSON.stringify({ code: 'NOPE', name: 'Not permitted' }),
     });
     expect(rolePermissionDenied.status).toBe(403);
+  });
+
+  it('exposes the versioned Activity Bank through tenant-scoped authenticated routes', async () => {
+    const meta = getMeta();
+    const unauthenticated = await request(`/api/v1/institutions/${meta.collegeASlug}/activities`);
+    expect(unauthenticated.status).toBe(401);
+    const deniedRead = await request(`/api/v1/institutions/${meta.collegeASlug}/activities`, meta.noCoursePermissionToken);
+    expect(deniedRead.status).toBe(403);
+
+    const createdResponse = await request(`/api/v1/institutions/${meta.collegeASlug}/activities`, meta.activityManagerToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        code: `HTTP-ACT-${Date.now()}`,
+        title: 'HTTP integration practical activity',
+        activityType: 'PRACTICAL',
+        eligibleForLaterAcademicReview: false,
+        institutionId: 'client-supplied-institution-must-be-ignored',
+      }),
+    });
+    expect(createdResponse.status).toBe(201);
+    const created = await createdResponse.json() as {
+      id: string;
+      institutionId: string;
+      versions: Array<{ id: string; status: string }>;
+    };
+    const createdV1 = created.versions[0]!;
+    expect(created.institutionId).not.toBe('client-supplied-institution-must-be-ignored');
+    expect(createdV1.status).toBe('DRAFT');
+
+    const crossTenant = await request(`/api/v1/institutions/${meta.collegeBSlug}/activities/${created.id}`, meta.activityManagerToken);
+    expect(crossTenant.status).toBe(403);
+
+    const submit = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/activities/${created.id}/versions/${createdV1.id}/submit`,
+      meta.activityManagerToken,
+      { method: 'POST' },
+    );
+    expect(submit.status).toBe(201);
+    const reviewDenied = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/activities/${created.id}/versions/${createdV1.id}/review`,
+      meta.noCoursePermissionToken,
+      { method: 'POST', body: JSON.stringify({ decision: 'APPROVED' }) },
+    );
+    expect(reviewDenied.status).toBe(403);
+    const approved = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/activities/${created.id}/versions/${createdV1.id}/review`,
+      meta.activityManagerToken,
+      { method: 'POST', body: JSON.stringify({ decision: 'APPROVED' }) },
+    );
+    expect(approved.status).toBe(201);
+    const activated = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/activities/${created.id}/versions/${createdV1.id}/activate`,
+      meta.activityManagerToken,
+      { method: 'POST' },
+    );
+    expect(activated.status).toBe(201);
+    const list = await request(`/api/v1/institutions/${meta.collegeASlug}/activities?status=ACTIVE`, meta.activityManagerToken);
+    expect(list.status).toBe(200);
+    expect((await list.json() as { items: Array<{ id: string }> }).items.some((item) => item.id === created.id)).toBe(true);
   });
 });

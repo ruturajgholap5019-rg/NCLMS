@@ -39,6 +39,16 @@ export enum ApprovalStatus {
   WITHDRAWN = 'WITHDRAWN',
 }
 
+export enum ActivityLifecycleStatus {
+  DRAFT = 'DRAFT',
+  SUBMITTED = 'SUBMITTED',
+  APPROVED = 'APPROVED',
+  ACTIVE = 'ACTIVE',
+  REJECTED = 'REJECTED',
+  SUSPENDED = 'SUSPENDED',
+  ARCHIVED = 'ARCHIVED',
+}
+
 export enum StudentStatus {
   APPLICANT = 'APPLICANT',
   ACTIVE = 'ACTIVE',
@@ -105,6 +115,9 @@ export const PERMISSIONS = {
   COURSE_READ: 'course:read',
   COURSE_WRITE: 'course:write',
   COURSE_APPROVE: 'course:approve',
+  ACTIVITY_READ: 'activity:read',
+  ACTIVITY_WRITE: 'activity:write',
+  ACTIVITY_APPROVE: 'activity:approve',
   ASSESSMENT_EVALUATE: 'assessment:evaluate',
   CREDIT_RECOMMEND: 'credit:recommend',
   CREDIT_APPROVE: 'credit:approve',

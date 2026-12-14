@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { PrismaModule } from './common/prisma.module';
 import { RequestIdMiddleware } from './common/request-id.middleware';
 import { AcademicModule } from './modules/academic/academic.module';
+import { ActivityModule } from './modules/activity/activity.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { CourseModule } from './modules/course/course.module';
 import { EnrolmentModule } from './modules/enrolment/enrolment.module';
@@ -18,6 +19,7 @@ import { StudentModule } from './modules/student/student.module';
     InstitutionModule,
     StudentModule,
     AcademicModule,
+    ActivityModule,
     CourseModule,
     EnrolmentModule,
     HealthModule,

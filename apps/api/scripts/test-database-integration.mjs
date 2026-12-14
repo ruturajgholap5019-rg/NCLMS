@@ -22,6 +22,12 @@ try {
   throw new Error('Database integration requires a local root .env file.');
 }
 
+// Local development commonly uses one loopback PostgreSQL URL for pooled and direct access.
+// Keep the explicit target checks below for either URL before passing them to Prisma.
+if (!localEnv.DIRECT_URL && localEnv.DATABASE_URL) {
+  localEnv.DIRECT_URL = localEnv.DATABASE_URL;
+}
+
 for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
   if (!localEnv[key]) throw new Error(`Database integration requires ${key} in root .env.`);
   const target = new URL(localEnv[key]);

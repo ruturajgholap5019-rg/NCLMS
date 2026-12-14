@@ -1,4 +1,10 @@
-import { DeliveryMode, InstitutionType, PortalScope, StudentIdentifierType } from '@nclms/types';
+import {
+  ActivityLifecycleStatus,
+  DeliveryMode,
+  InstitutionType,
+  PortalScope,
+  StudentIdentifierType,
+} from '@nclms/types';
 import { z } from 'zod';
 
 export const institutionSlugSchema = z
@@ -189,6 +195,74 @@ export const allocateBatchSchema = z.object({
   reason: z.string().trim().min(5).max(500).optional(),
 });
 
+const activityBankVersionFieldsSchema = z.object({
+  courseVersionId: z.string().uuid().nullable().optional(),
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(5000).nullable().optional(),
+  activityType: z.string().trim().min(2).max(80),
+  deliveryFormat: z.string().trim().min(2).max(40).nullable().optional(),
+  minimumHours: z.number().finite().nonnegative().max(999999.99).nullable().optional(),
+  maximumHours: z.number().finite().nonnegative().max(999999.99).nullable().optional(),
+  completionCriteria: z.string().trim().max(2000).nullable().optional(),
+  participationMethod: z.string().trim().max(120).nullable().optional(),
+  eligibleForLaterAcademicReview: z.boolean().default(false),
+  eligibilityPolicyReference: z.string().trim().min(2).max(160).nullable().optional(),
+  approvalReference: z.string().trim().max(160).nullable().optional(),
+  activeFrom: z.coerce.date().nullable().optional(),
+  activeTo: z.coerce.date().nullable().optional(),
+});
+
+function validateActivityHours(
+  value: {
+    minimumHours?: number | null;
+    maximumHours?: number | null;
+    eligibleForLaterAcademicReview?: boolean;
+    eligibilityPolicyReference?: string | null;
+  },
+  context: z.RefinementCtx,
+) {
+  if (
+    value.minimumHours != null &&
+    value.maximumHours != null &&
+    value.minimumHours > value.maximumHours
+  ) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['maximumHours'], message: 'maximumHours must be greater than or equal to minimumHours' });
+  }
+  if (value.eligibleForLaterAcademicReview && !value.eligibilityPolicyReference?.trim()) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['eligibilityPolicyReference'], message: 'A policy reference is required for later academic review eligibility' });
+  }
+}
+
+export const createActivityBankItemSchema = z.object({
+  code: z.string().trim().min(2).max(32).regex(/^[A-Z0-9_-]+$/),
+  ...activityBankVersionFieldsSchema.shape,
+}).superRefine(validateActivityHours);
+
+export const createActivityBankVersionSchema = activityBankVersionFieldsSchema.superRefine(
+  validateActivityHours,
+);
+
+export const updateActivityBankVersionSchema = activityBankVersionFieldsSchema.partial();
+
+export const reviewActivityBankVersionSchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED']),
+  reason: z.string().trim().min(5).max(500).optional(),
+});
+
+export const activityOutcomeMappingSchema = z.object({
+  learningOutcomeId: z.string().uuid(),
+});
+
+export const activityReasonSchema = z.object({
+  reason: z.string().trim().min(5).max(500),
+});
+
+export const activityBankQuerySchema = z.object({
+  status: z.nativeEnum(ActivityLifecycleStatus).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 export type CreateInstitutionInput = z.infer<typeof createInstitutionSchema>;
 export type CreateCustomRoleInput = z.infer<typeof createCustomRoleSchema>;
@@ -208,3 +282,10 @@ export type CreateCourseOfferingInput = z.infer<typeof createCourseOfferingSchem
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;
 export type SelectCourseInput = z.infer<typeof selectCourseSchema>;
 export type AllocateBatchInput = z.infer<typeof allocateBatchSchema>;
+export type CreateActivityBankItemInput = z.input<typeof createActivityBankItemSchema>;
+export type CreateActivityBankVersionInput = z.input<typeof createActivityBankVersionSchema>;
+export type UpdateActivityBankVersionInput = z.input<typeof updateActivityBankVersionSchema>;
+export type ReviewActivityBankVersionInput = z.input<typeof reviewActivityBankVersionSchema>;
+export type ActivityOutcomeMappingInput = z.input<typeof activityOutcomeMappingSchema>;
+export type ActivityReasonInput = z.input<typeof activityReasonSchema>;
+export type ActivityBankQuery = z.input<typeof activityBankQuerySchema>;
