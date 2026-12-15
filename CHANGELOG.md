@@ -4,6 +4,16 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 11 Reports and Notifications
+- Added institution-scoped aggregate dashboards, local ABC/APAAR identifier-presence indicators, export creation/status/download APIs, and college/university report screens with loading, denied, empty, error, and success states.
+- Added asynchronous aggregate CSV rendering from an API-captured snapshot; exports contain aggregate counts only, and requester, tenant, and permission scope are enforced server-side.
+- Added an email outbox status API and internal transactional enqueue service. Completed exports enqueue a report-ready email without including export data in the notification.
+- Replaced the timer-only worker with PostgreSQL `SKIP LOCKED` claims, expiring leases, safe failure codes, bounded exponential retry, stale-lease recovery, and event-ID idempotency for the configurable HTTPS email delivery adapter.
+- Added `ReportExport`, report enums, and outbox lease fields in migration `20261215200000_phase_11_reports_notifications`; applied only to disposable loopback `nclms_dev`.
+- ABC/APAAR metrics indicate local identifier presence only; identifier verification/effective periods and official authority status are not assessed. Production email provider, official integrations, Supabase auth, and browser E2E remain external gates.
+- Files changed: `apps/api/scripts/test-database-integration.mjs`; `apps/api/src/app.module.ts`; `apps/api/src/integration/authentication.integration.spec.ts`; `apps/api/src/modules/reports/notifications.controller.ts`; `apps/api/src/modules/reports/notifications.service.spec.ts`; `apps/api/src/modules/reports/notifications.service.ts`; `apps/api/src/modules/reports/reports.controller.ts`; `apps/api/src/modules/reports/reports.module.ts`; `apps/api/src/modules/reports/reports.service.spec.ts`; `apps/api/src/modules/reports/reports.service.ts`; `apps/web/src/app/college/[slug]/reports/page.tsx`; `apps/web/src/app/university/[slug]/reports/page.tsx`; `apps/web/src/components/reports-panel.tsx`; `apps/worker/package.json`; `apps/worker/src/main.ts`; `apps/worker/src/outbox-processor.integration.spec.ts`; `apps/worker/src/outbox-processor.ts`; `apps/worker/src/worker.spec.ts`; `apps/worker/src/worker.ts`; `database/prisma/migrations/20261215200000_phase_11_reports_notifications/migration.sql`; `database/prisma/schema.prisma`; `docs/phase-11-design-proposal.md`; `packages/validation/src/index.spec.ts`; `packages/validation/src/index.ts`; `pnpm-lock.yaml`; `PROJECT_STATUS.md`; `ROADMAP.md`; `CHANGELOG.md`.
+- Commands and results: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test` (**90 passed, 9 opt-in integration tests skipped**), `corepack pnpm build`, `corepack pnpm db:validate`, `corepack pnpm db:generate`, `corepack pnpm db:integration` (**3 suites / 9 tests passed**), and Prisma migrate status (**up to date**) passed.
+
 ### Phase 10 Progression and Documents
 - Added append-only student lifecycle events, progression rule versions and progression decisions.
 - Added transfer requests/decisions, grievance requests/events, document templates, issued documents and document events.

@@ -51,15 +51,33 @@ const jestArgs = [
   'src/integration/database.integration.spec.ts',
   'src/integration/authentication.integration.spec.ts',
 ];
-const result = spawnSync(
-  isWindows ? process.env.ComSpec || 'cmd.exe' : 'corepack',
-  isWindows ? ['/d', '/s', '/c', `corepack ${jestArgs.join(' ')}`] : jestArgs,
-  {
-    cwd: apiRoot,
-    env: { ...process.env, ...localEnv, NCLMS_DB_INTEGRATION: '1' },
-    stdio: 'inherit',
-  },
-);
+function runJest(cwd, args) {
+  const result = spawnSync(
+    isWindows ? process.env.ComSpec || 'cmd.exe' : 'corepack',
+    isWindows ? ['/d', '/s', '/c', `corepack ${args.join(' ')}`] : args,
+    {
+      cwd,
+      env: { ...process.env, ...localEnv, NCLMS_DB_INTEGRATION: '1' },
+      stdio: 'inherit',
+    },
+  );
+  if (result.error) throw result.error;
+  return result.status ?? 1;
+}
 
-if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+const apiStatus = runJest(apiRoot, jestArgs);
+if (apiStatus !== 0) {
+  process.exitCode = apiStatus;
+} else {
+  const workerRoot = resolve(repositoryRoot, 'apps/worker');
+  process.exitCode = runJest(workerRoot, [
+    'pnpm',
+    'exec',
+    'jest',
+    '--runInBand',
+    '--config',
+    'jest.config.js',
+    '--runTestsByPath',
+    'src/outbox-processor.integration.spec.ts',
+  ]);
+}

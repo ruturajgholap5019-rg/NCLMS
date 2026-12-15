@@ -17,6 +17,8 @@ import {
   postCreditLedgerSchema,
   applyProgrammeCreditSchema,
   reverseCreditSchema,
+  createReportExportSchema,
+  emailNotificationPayloadSchema,
 } from './index';
 
 describe('institutionSlugSchema', () => {
@@ -52,6 +54,28 @@ describe('createInstitutionSchema', () => {
       type: InstitutionType.AFFILIATED_COLLEGE,
     });
     expect(parsed.code).toBe('COL_A');
+  });
+});
+
+describe('Phase 11 report and notification schemas', () => {
+  it('accepts only supported aggregate report types', () => {
+    expect(createReportExportSchema.parse({ reportType: 'INSTITUTION_OVERVIEW' })).toEqual({
+      reportType: 'INSTITUTION_OVERVIEW',
+    });
+    expect(() => createReportExportSchema.parse({ reportType: 'STUDENT_PERSONAL_DATA' })).toThrow();
+  });
+
+  it('validates bounded email payloads before queuing', () => {
+    expect(emailNotificationPayloadSchema.parse({
+      to: 'recipient@example.invalid',
+      subject: 'Status update',
+      text: 'Your request has been updated.',
+    }).to).toBe('recipient@example.invalid');
+    expect(() => emailNotificationPayloadSchema.parse({
+      to: 'not-an-email',
+      subject: '',
+      text: 'Status update',
+    })).toThrow();
   });
 });
 

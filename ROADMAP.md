@@ -15,7 +15,7 @@
 | **8. Assessment & Evidence** | Learning Journal, evidence metadata/private storage boundary, rubrics, grading, moderation. | Rubric validation, evidence lifecycle, score/moderation integrity, tenant assignment, and UI states pass. | Complete for repository implementation. Live object-storage provider, Supabase auth, and Playwright remain external gates. |
 | **9. Credit & Recognition Engine** | Credit Ledger, Rules Engine, surplus/gap analysis, multi-college requests. | Ledger immutability and recognition E2E pass. | Complete for repository implementation. Credit posting, recognition decisions, programme application, reversal, tenant summaries and audit history pass unit, PostgreSQL, HTTP, build and route smoke gates. Official ABC confirmation remains external. |
 | **10. Progression & Documents** | Backlogs, promotion, transfer, readmission, grievance, certificates. | Progression and document verification/revocation pass. | Complete for repository implementation. Lifecycle events, transfer/grievance workflows, document templates/issuance/revoke, UI and verification pass unit, PostgreSQL, HTTP, build and route smoke gates. Degree authority, PDF storage and browser E2E remain external. |
-| **11. Reports & Notifications** | Scoped dashboards, async exports, email outbox, ABC/APAAR readiness. | Permission and outbox retry tests pass. | Pending |
+| **11. Reports & Notifications** | Tenant-scoped aggregate dashboards, asynchronous CSV exports, email outbox, ABC/APAAR local data-presence indicators. | Permission, tenant isolation, export ownership, worker retry/lease recovery, duplicate claim, explicit provider failure, and UI build pass. | Complete for repository implementation. Migration applied to disposable `nclms_dev`; official ABC/APAAR integration, production email provider, live auth, and browser E2E remain external gates. |
 | **12–13. Hardening & Pilot** | Load/security review, backup/restore, runbooks, pilot. | Readiness sign-off and pilot acceptance. | Pending |
 
 ## Current Verification Commands
@@ -28,4 +28,4 @@
 - `corepack pnpm db:generate`
 - `corepack pnpm db:integration` — requires local `.env` targeting loopback `nclms_dev`; test rows are synthetic and retained.
 
-**Production readiness is not claimed.** The transactional outbox worker currently starts/stops a timer only; it does not process outbox rows. Keep PostgreSQL outbox architecture, with no Redis/BullMQ addition justified. Phase 7 remains paused pending the access gaps listed above.
+**Production readiness is not claimed.** The PostgreSQL outbox worker now leases, dispatches, retries, and completes report/email events without Redis/BullMQ. Production email provider configuration, live Supabase auth, official ABC/APAAR integration, browser E2E, operational hardening, and Phase 7 specialized-access gaps remain open.

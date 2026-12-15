@@ -581,3 +581,33 @@ export const issueDocumentSchema = z.object({
 export const revokeDocumentSchema = z.object({
   reason: z.string().trim().min(5).max(1000),
 });
+export const createReportExportSchema = z.object({
+  reportType: z.enum(['INSTITUTION_OVERVIEW', 'ABC_APAAR_DATA_PRESENCE']),
+});
+export const reportSnapshotSchema = z.object({
+  generatedAt: z.string().datetime(),
+  institutionName: z.string(),
+  overview: z.object({
+    currentEnrolments: z.number().int().nonnegative(),
+    currentStudents: z.number().int().nonnegative(),
+    attendanceRecords: z.number().int().nonnegative(),
+    activityLogs: z.number().int().nonnegative(),
+    creditLedgerByStatus: z.record(z.number().int().nonnegative()),
+  }),
+  abcApaarDataPresence: z.object({
+    currentStudents: z.number().int().nonnegative(),
+    studentsWithApaarId: z.number().int().nonnegative(),
+    studentsMissingApaarId: z.number().int().nonnegative(),
+    studentsWithAbcAccountReference: z.number().int().nonnegative(),
+    studentsMissingAbcAccountReference: z.number().int().nonnegative(),
+    interpretation: z.string(),
+  }),
+});
+export const emailNotificationPayloadSchema = z.object({
+  to: z.string().trim().email().max(254),
+  subject: z.string().trim().min(1).max(200),
+  text: z.string().trim().min(1).max(10000),
+});
+export type CreateReportExportInput = z.input<typeof createReportExportSchema>;
+export type ReportSnapshot = z.infer<typeof reportSnapshotSchema>;
+export type EmailNotificationPayload = z.infer<typeof emailNotificationPayloadSchema>;

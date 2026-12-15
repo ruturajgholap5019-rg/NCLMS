@@ -68,7 +68,7 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
       return token;
     };
 
-    const [universityToken, collegeAToken, collegeBToken, studentToken, providerToken, providerBToken, evaluatorToken, noCoursePermissionToken, activityManagerToken, activityReaderToken] = await Promise.all([
+    const [universityToken, collegeAToken, collegeBToken, studentToken, providerToken, providerBToken, evaluatorToken, noCoursePermissionToken, activityManagerToken, activityReaderToken, reportExporterToken, reportPeerToken] = await Promise.all([
       createIdentity('university-admin', university.id, PortalScope.UNIVERSITY, [PERMISSIONS.INSTITUTION_READ]),
       createIdentity('college-admin-a', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.STUDENT_READ, PERMISSIONS.STUDENT_WRITE, PERMISSIONS.COURSE_READ, PERMISSIONS.COURSE_WRITE]),
       createIdentity('college-admin-b', collegeB.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ]),
@@ -79,6 +79,8 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
       createIdentity('college-reader', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.COURSE_READ]),
       createIdentity('activity-manager', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.ACTIVITY_READ, PERMISSIONS.ACTIVITY_WRITE, PERMISSIONS.ACTIVITY_APPROVE]),
       createIdentity('activity-reader', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.ACTIVITY_READ]),
+      createIdentity('report-exporter', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.REPORT_EXPORT]),
+      createIdentity('report-peer', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.REPORT_EXPORT]),
     ]);
 
     moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -115,6 +117,8 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
         noCoursePermissionToken,
         activityManagerToken,
         activityReaderToken,
+        reportExporterToken,
+        reportPeerToken,
       }),
       email: '',
     });
@@ -281,5 +285,76 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
     expect(await own.json()).toEqual([]);
     const crossTenant = await request(`/api/v1/institutions/${meta.collegeBSlug}/sessions/activities/self`, meta.studentToken);
     expect(crossTenant.status).toBe(403);
+  });
+
+  it('protects reports and exports with tenant scope and report permission', async () => {
+    const meta = getMeta();
+    const denied = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/reports/dashboard`,
+      meta.studentToken,
+    );
+    expect(denied.status).toBe(403);
+
+    const crossTenant = await request(
+      `/api/v1/institutions/${meta.collegeBSlug}/reports/dashboard`,
+      meta.reportExporterToken,
+    );
+    expect(crossTenant.status).toBe(403);
+
+    const dashboard = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/reports/dashboard`,
+      meta.reportExporterToken,
+    );
+    expect(dashboard.status).toBe(200);
+    expect((await dashboard.json() as { institutionName: string }).institutionName).toBe('Auth Test College A');
+
+    const createdResponse = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/reports/exports`,
+      meta.reportExporterToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          reportType: 'INSTITUTION_OVERVIEW',
+          institutionId: 'client-supplied-institution-must-be-ignored',
+        }),
+      },
+    );
+    expect(createdResponse.status).toBe(201);
+    const created = await createdResponse.json() as { id: string; status: string };
+    const persisted = await prisma.reportExport.findUniqueOrThrow({ where: { id: created.id } });
+    const outboxEvent = await prisma.outboxEvent.findFirstOrThrow({
+      where: { aggregateType: 'ReportExport', aggregateId: created.id },
+    });
+    expect(persisted.institutionId).not.toBe('client-supplied-institution-must-be-ignored');
+    expect(persisted.institutionId).toBeTruthy();
+    expect(outboxEvent.institutionId).toBe(persisted.institutionId);
+    expect(outboxEvent.status).toBe('PENDING');
+
+    const ownStatus = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/reports/exports/${created.id}`,
+      meta.reportExporterToken,
+    );
+    expect(ownStatus.status).toBe(200);
+    const notReady = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/reports/exports/${created.id}/download`,
+      meta.reportExporterToken,
+    );
+    expect(notReady.status).toBe(409);
+    const foreignRead = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/reports/exports/${created.id}`,
+      meta.reportPeerToken,
+    );
+    expect(foreignRead.status).toBe(404);
+    const outboxStatus = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/notifications/outbox`,
+      meta.reportExporterToken,
+    );
+    expect(outboxStatus.status).toBe(200);
+    expect(JSON.stringify(await outboxStatus.json())).not.toContain('payload');
+    const notificationDenied = await request(
+      `/api/v1/institutions/${meta.collegeASlug}/notifications/outbox`,
+      meta.studentToken,
+    );
+    expect(notificationDenied.status).toBe(403);
   });
 });

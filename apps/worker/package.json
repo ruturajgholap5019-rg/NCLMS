@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@nclms/contracts": "workspace:*",
-    "@nclms/types": "workspace:*"
+    "@nclms/types": "workspace:*",
+    "@nclms/validation": "workspace:*",
+    "@prisma/client": "6.19.3"
   },
   "devDependencies": {
     "@nclms/config": "workspace:*",

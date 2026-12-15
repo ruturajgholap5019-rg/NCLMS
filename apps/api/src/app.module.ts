@@ -14,6 +14,7 @@ import { SessionModule } from './modules/session/session.module';
 import { AssessmentModule } from './modules/assessment/assessment.module';
 import { CreditModule } from './modules/credit/credit.module';
 import { ProgressionModule } from './modules/progression/progression.module';
+import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { ProgressionModule } from './modules/progression/progression.module';
     AssessmentModule,
     CreditModule,
     ProgressionModule,
+    ReportsModule,
     HealthModule,
   ],
 })

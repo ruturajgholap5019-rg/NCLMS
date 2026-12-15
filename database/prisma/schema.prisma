@@ -51,6 +51,18 @@ enum OutboxStatus {
   FAILED
 }
 
+enum ReportExportType {
+  INSTITUTION_OVERVIEW
+  ABC_APAAR_DATA_PRESENCE
+}
+
+enum ReportExportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 enum StudentStatus {
   APPLICANT
   ACTIVE
@@ -270,6 +282,7 @@ model Institution {
   grievances                  Grievance[]
   documentTemplates           DocumentTemplate[]
   issuedDocuments             IssuedDocument[]
+  reportExports               ReportExport[]
 
   @@index([type, isActive])
 }
@@ -309,6 +322,7 @@ model User {
   memberships         UserMembership[]
   supportAccessGrants SupportAccessGrant[]
   studentProfile      Student?
+  requestedReportExports ReportExport[]
 
   @@index([status])
 }
@@ -384,11 +398,32 @@ model OutboxEvent {
   maxAttempts   Int          @default(5)
   lastError     String?
   availableAt   DateTime     @default(now())
+  lockedAt      DateTime?
+  lockedBy      String?
   processedAt   DateTime?
   createdAt     DateTime     @default(now())
 
   @@index([status, availableAt])
   @@index([institutionId])
+  @@index([status, lockedAt])
+}
+
+model ReportExport {
+  id              String            @id @default(uuid())
+  institutionId   String
+  requestedByUserId String
+  reportType      ReportExportType
+  status          ReportExportStatus @default(PENDING)
+  outputCsv       String?
+  lastError       String?
+  createdAt       DateTime           @default(now())
+  completedAt     DateTime?
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  requestedBy User        @relation(fields: [requestedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([institutionId, createdAt])
+  @@index([requestedByUserId, createdAt])
 }
 
 /// Append-only audit log for security and academic decisions
