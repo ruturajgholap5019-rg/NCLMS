@@ -2,9 +2,71 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --nclms-ink: #172b3a;
+  --nclms-navy: #18364b;
+  --nclms-teal: #137c78;
+  --nclms-canvas: #f5f7fa;
+  --nclms-border: #dce3e8;
+}
+
 @layer base {
+  * {
+    border-color: var(--nclms-border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
-    @apply bg-canvas text-ink antialiased;
+    @apply min-h-screen bg-canvas text-ink antialiased;
     font-feature-settings: 'tnum' on, 'lnum' on;
+    font-family: var(--font-ibm-plex-sans), system-ui, sans-serif;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--nclms-teal);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgba(19, 124, 120, 0.18);
+    color: var(--nclms-ink);
+  }
+}
+
+@layer components {
+  .nclms-surface {
+    @apply rounded-2xl border border-border bg-white shadow-sm;
+  }
+
+  .nclms-page-width {
+    @apply mx-auto w-full max-w-[1440px];
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
