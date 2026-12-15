@@ -104,7 +104,7 @@ export function AppShell({
 
       {mobileMenuOpen ? (
         <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
-          <div className="flex w-[ min(84vw, 300px)] flex-col bg-[#18364b] text-white">
+          <div className="flex w-[min(84vw,300px)] flex-col bg-[#18364b] text-white">
             <div className="flex h-[68px] items-center justify-between border-b border-white/10 px-5">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-xs font-bold text-[#18364b]">N</span>
