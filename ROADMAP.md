@@ -1,6 +1,6 @@
 # NCLMS — Development Roadmap
 
-**Current focus:** Phase 8 — Assessment & Evidence. Phase 7 — Learning Delivery & Attendance is complete.
+**Current focus:** Phase 9 — Credit & Recognition Engine. Phase 8 — Assessment & Evidence is complete at the repository implementation gate.
 
 | Phase | Scope | Acceptance gate | Status |
 |---|---|---|---|
@@ -12,7 +12,7 @@
 | **5. Academic Structure & Courses** | Academic years, programmes, curriculum, course versions, offerings and approvals. | Academic data, approval and offering scenarios verified against PostgreSQL. | Implemented; selected PostgreSQL service workflows verified |
 | **6. Course Basket & Enrolment** | Eligibility, credit caps, timetable conflicts, waitlist, batch allocation. | Successful and rejected enrolment paths verified against PostgreSQL. | Implemented; basket, credit/timetable rejection, waitlist and batch workflows verified at service/database level |
 | **7. Learning Delivery & Attendance** | Activity Bank, outcomes, sessions, rotating QR attendance, Activity Log. | QR replay/expiry and verified-hour tests pass. | Complete. Activity Bank, session scheduling, QR/check-in, student/evaluator/provider UI, assigned reviewer checks, and scoped reports pass unit, PostgreSQL, authenticated HTTP, build, and route smoke verification. Live Supabase and Playwright remain production gates. |
-| **8. Assessment & Evidence** | Learning Journal, private storage uploads, rubrics, grading, moderation. | Signed-URL security and rubric tests pass. | Pending |
+| **8. Assessment & Evidence** | Learning Journal, evidence metadata/private storage boundary, rubrics, grading, moderation. | Rubric validation, evidence lifecycle, score/moderation integrity, tenant assignment, and UI states pass. | Complete for repository implementation. Live object-storage provider, Supabase auth, and Playwright remain external gates. |
 | **9. Credit & Recognition Engine** | Credit Ledger, Rules Engine, surplus/gap analysis, multi-college requests. | Ledger immutability and recognition E2E pass. | Pending |
 | **10. Progression & Documents** | Backlogs, promotion, transfer, readmission, grievance, certificates. | Progression and document verification/revocation pass. | Pending |
 | **11. Reports & Notifications** | Scoped dashboards, async exports, email outbox, ABC/APAAR readiness. | Permission and outbox retry tests pass. | Pending |

@@ -4,6 +4,16 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 8 Assessment and Evidence
+- Added institution/course-version assessment rubrics and rubric criteria with mark-total and pass-mark validation.
+- Added learning journal records, evidence metadata submissions, evidence review events, assessment submissions, criterion scores, moderation events, and audit history.
+- Added tenant-scoped student/evaluator assessment APIs and protected batch assignment checks.
+- Added student journal/evidence and evaluator evidence/moderation UI with loading, denied, empty, error, and success states.
+- Added Phase 8 validation and service unit coverage.
+- Added migration `20261215170000_phase_8_assessment_evidence` and applied it to disposable local `nclms_dev`; migration status is up to date.
+- Verification: lint, typecheck, unit tests, database integration suites, production build, migration status, and local API/web route smoke passed.
+- Live object-storage provisioning, live Supabase authentication, signed download infrastructure, and browser E2E remain external gates.
+
 ### Phase 7 Completion
 - Completed the remaining student, evaluator, and provider delivery journeys.
 - Added student own-session, own-attendance, active Activity Bank catalogue, activity submission history, and report read models.

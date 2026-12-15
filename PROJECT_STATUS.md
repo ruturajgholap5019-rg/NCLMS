@@ -1,6 +1,6 @@
 # NCLMS — Project Status
 
-**Current Phase:** Phase 7 — Learning Delivery & Attendance is complete and verified. The next chat should begin Phase 8 — Assessment & Evidence.<br>
+**Current Phase:** Phase 8 — Assessment & Evidence is implemented and verified through unit, database, authenticated HTTP, build, migration, and local route-smoke gates. The next chat should begin Phase 9 — Credit & Recognition Engine.<br>
 **Last Updated:** 2026-12-15
 
 ## Product and Architecture
@@ -30,7 +30,8 @@ NCLMS is a multi-institution academic credit and learning management platform fo
 | 5. Academic Structure & Courses | Yes | Yes | Academic structure, proposals, approvals and offerings pass | No | No |
 | 6. Course Basket & Enrolment | Yes | Yes | Basket, selection, credit/timetable rejection, waitlist and batch pass | No | No |
 | 7. Learning Delivery & Attendance | Activity Bank, sessions, QR attendance, activity logs, student/evaluator/provider delivery UI | Yes; service and validation tests | Yes; disposable PostgreSQL | Authenticated HTTP and PostgreSQL integration pass; local route smoke passes; live Supabase/browser automation remain production gates | No |
-| 8–13. Later phases | Pending | No | No | No | No |
+| 8. Assessment & Evidence | Rubrics, journals, evidence metadata, scoring, evidence review, and moderation | Yes; service, validation, and UI states implemented | Yes; disposable PostgreSQL migration applied | Authenticated HTTP integration remains governed by test-only auth; local route smoke passes | No; live object-storage provider, Supabase auth, and browser E2E remain open |
+| 9–13. Later phases | Pending | No | No | No | No |
 
 ## Database Integration Status
 

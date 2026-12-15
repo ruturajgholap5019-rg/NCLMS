@@ -1,6 +1,7 @@
 import { AppShell, PageHeader, StatusBadge } from '@nclms/ui';
 import { getEvaluatorNav } from '@/lib/navigation';
 import { EvaluatorDeliveryPanel } from './evaluator-delivery-panel';
+import { EvaluatorAssessmentPanel } from './evaluator-assessment-panel';
 
 export default function EvaluatorDashboardPage() {
   return (
@@ -20,6 +21,7 @@ export default function EvaluatorDashboardPage() {
       />
 
       <EvaluatorDeliveryPanel />
+      <EvaluatorAssessmentPanel />
     </AppShell>
   );
 }

@@ -9,6 +9,9 @@ import {
   supportAccessGrantSchema,
   checkInSchema,
   reviewStudentActivitySchema,
+  createAssessmentRubricSchema,
+  createEvidenceSubmissionSchema,
+  submitAssessmentSchema,
 } from './index';
 
 describe('institutionSlugSchema', () => {
@@ -133,5 +136,55 @@ describe('createActivityBankItemSchema', () => {
       eligibleForLaterAcademicReview: true,
       eligibilityPolicyReference: 'College policy reference 2026-01',
     }).eligibleForLaterAcademicReview).toBe(true);
+  });
+});
+
+describe('Phase 8 assessment schemas', () => {
+  const rubricBase = {
+    courseVersionId: '11111111-1111-4111-8111-111111111111',
+    code: 'RUBRIC-01',
+    title: 'Course assessment rubric',
+    maximumMarks: 100,
+    passMarks: 40,
+    effectiveFrom: '2026-12-15T00:00:00.000Z',
+  };
+
+  it('accepts criterion marks that sum to the rubric maximum', () => {
+    expect(createAssessmentRubricSchema.parse({
+      ...rubricBase,
+      criteria: [
+        { code: 'ATTENDANCE', title: 'Attendance', maximumMarks: 20 },
+        { code: 'PROJECT', title: 'Project', maximumMarks: 80 },
+      ],
+    }).maximumMarks).toBe(100);
+  });
+
+  it('rejects pass marks or criterion sums outside rubric limits', () => {
+    expect(() => createAssessmentRubricSchema.parse({
+      ...rubricBase,
+      passMarks: 101,
+      criteria: [{ code: 'PROJECT', title: 'Project', maximumMarks: 100 }],
+    })).toThrow();
+    expect(() => createAssessmentRubricSchema.parse({
+      ...rubricBase,
+      criteria: [{ code: 'PROJECT', title: 'Project', maximumMarks: 90 }],
+    })).toThrow();
+  });
+
+  it('validates private evidence metadata hashes and assessment score structure', () => {
+    expect(createEvidenceSubmissionSchema.parse({
+      courseEnrolmentId: '22222222-2222-4222-8222-222222222222',
+      title: 'Project report',
+      fileName: 'report.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 1024,
+      sha256: 'a'.repeat(64),
+      storageKey: 'college-a/course/report-key',
+    }).sha256).toBe('a'.repeat(64));
+    expect(() => submitAssessmentSchema.parse({
+      courseEnrolmentId: '22222222-2222-4222-8222-222222222222',
+      rubricId: '33333333-3333-4333-8333-333333333333',
+      criterionScores: [],
+    })).toThrow();
   });
 });

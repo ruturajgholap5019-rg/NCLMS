@@ -2,6 +2,7 @@ import { PageHeader, StatePanel, StatusBadge, StudentShell } from '@nclms/ui';
 import { institutionSlugSchema } from '@nclms/validation';
 import { getStudentNav } from '@/lib/navigation';
 import { StudentDeliveryPanel } from './delivery-panel';
+import { AssessmentPanel } from './assessment-panel';
 
 export default async function StudentPortalHomePage({
   params,
@@ -58,6 +59,7 @@ export default async function StudentPortalHomePage({
 
       <div className="mt-5">
         <StudentDeliveryPanel slug={parsed.data} />
+        <AssessmentPanel slug={parsed.data} />
       </div>
     </StudentShell>
   );

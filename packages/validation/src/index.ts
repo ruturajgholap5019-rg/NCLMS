@@ -323,6 +323,75 @@ export const reviewStudentActivitySchema = z.object({
   }
 });
 
+export const createAssessmentRubricSchema = z.object({
+  courseVersionId: z.string().uuid(),
+  code: z.string().trim().min(2).max(32).regex(/^[A-Z0-9_-]+$/),
+  title: z.string().trim().min(3).max(160),
+  description: z.string().trim().max(3000).optional(),
+  maximumMarks: z.coerce.number().positive().max(10000),
+  passMarks: z.coerce.number().min(0).max(10000),
+  effectiveFrom: z.coerce.date(),
+  effectiveTo: z.coerce.date().optional(),
+  criteria: z.array(z.object({
+    code: z.string().trim().min(2).max(32).regex(/^[A-Z0-9_-]+$/),
+    title: z.string().trim().min(3).max(160),
+    description: z.string().trim().max(2000).optional(),
+    maximumMarks: z.coerce.number().positive().max(10000),
+    sortOrder: z.coerce.number().int().min(0).max(1000).default(0),
+  })).min(1).max(100),
+}).superRefine((value, context) => {
+  if (value.effectiveTo && value.effectiveTo <= value.effectiveFrom) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['effectiveTo'], message: 'effectiveTo must be after effectiveFrom' });
+  }
+  if (value.passMarks > value.maximumMarks) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['passMarks'], message: 'passMarks cannot exceed maximumMarks' });
+  }
+  const criterionTotal = value.criteria.reduce((total, criterion) => total + criterion.maximumMarks, 0);
+  if (criterionTotal !== value.maximumMarks) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['criteria'], message: 'Criterion marks must sum to maximumMarks' });
+  }
+});
+
+export const createJournalEntrySchema = z.object({
+  courseEnrolmentId: z.string().uuid(),
+  learningSessionId: z.string().uuid().optional(),
+  title: z.string().trim().min(3).max(160),
+  content: z.string().trim().min(20).max(10000),
+  submit: z.boolean().optional().default(false),
+});
+
+export const createEvidenceSubmissionSchema = z.object({
+  courseEnrolmentId: z.string().uuid(),
+  journalEntryId: z.string().uuid().optional(),
+  title: z.string().trim().min(3).max(160),
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z.string().trim().regex(/^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i),
+  sizeBytes: z.coerce.number().int().positive().max(100 * 1024 * 1024),
+  sha256: z.string().trim().regex(/^[a-fA-F0-9]{64}$/),
+  storageKey: z.string().trim().min(8).max(500),
+});
+
+export const reviewEvidenceSubmissionSchema = z.object({
+  decision: z.enum(['VERIFIED', 'UNDER_REVIEW', 'RETURNED', 'REJECTED']),
+  reason: z.string().trim().min(5).max(1000),
+});
+
+export const submitAssessmentSchema = z.object({
+  courseEnrolmentId: z.string().uuid(),
+  rubricId: z.string().uuid(),
+  feedback: z.string().trim().max(5000).optional(),
+  criterionScores: z.array(z.object({
+    criterionId: z.string().uuid(),
+    score: z.coerce.number().min(0).max(10000),
+    feedback: z.string().trim().max(2000).optional(),
+  })).min(1).max(100),
+});
+
+export const moderateAssessmentSchema = z.object({
+  decision: z.enum(['APPROVED', 'RETURNED', 'REJECTED']),
+  reason: z.string().trim().min(5).max(1000),
+});
+
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 export type CreateInstitutionInput = z.infer<typeof createInstitutionSchema>;
 export type CreateCustomRoleInput = z.infer<typeof createCustomRoleSchema>;
@@ -357,3 +426,9 @@ export type IssueAttendanceChallengeInput = z.input<typeof issueAttendanceChalle
 export type CheckInInput = z.infer<typeof checkInSchema>;
 export type SubmitStudentActivityInput = z.infer<typeof submitStudentActivitySchema>;
 export type ReviewStudentActivityInput = z.infer<typeof reviewStudentActivitySchema>;
+export type CreateAssessmentRubricInput = z.input<typeof createAssessmentRubricSchema>;
+export type CreateJournalEntryInput = z.input<typeof createJournalEntrySchema>;
+export type CreateEvidenceSubmissionInput = z.input<typeof createEvidenceSubmissionSchema>;
+export type ReviewEvidenceSubmissionInput = z.input<typeof reviewEvidenceSubmissionSchema>;
+export type SubmitAssessmentInput = z.input<typeof submitAssessmentSchema>;
+export type ModerateAssessmentInput = z.input<typeof moderateAssessmentSchema>;

@@ -11,6 +11,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { InstitutionModule } from './modules/institution/institution.module';
 import { StudentModule } from './modules/student/student.module';
 import { SessionModule } from './modules/session/session.module';
+import { AssessmentModule } from './modules/assessment/assessment.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { SessionModule } from './modules/session/session.module';
     ActivityModule,
     CourseModule,
     EnrolmentModule,
+    AssessmentModule,
     HealthModule,
   ],
 })
