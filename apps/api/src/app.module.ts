@@ -10,6 +10,7 @@ import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { InstitutionModule } from './modules/institution/institution.module';
 import { StudentModule } from './modules/student/student.module';
+import { SessionModule } from './modules/session/session.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { StudentModule } from './modules/student/student.module';
     IdentityModule,
     InstitutionModule,
     StudentModule,
+    SessionModule,
     AcademicModule,
     ActivityModule,
     CourseModule,

@@ -1,6 +1,7 @@
 import { PageHeader, StatePanel, StatusBadge, StudentShell } from '@nclms/ui';
 import { institutionSlugSchema } from '@nclms/validation';
 import { getStudentNav } from '@/lib/navigation';
+import { StudentDeliveryPanel } from './delivery-panel';
 
 export default async function StudentPortalHomePage({
   params,
@@ -33,7 +34,7 @@ export default async function StudentPortalHomePage({
       <PageHeader
         title="Academic Overview"
         description="Your institution-scoped courses, verified learning hours, and credit lifecycle summary."
-        actions={<StatusBadge label="Phase 2 Shell" tone="info" />}
+        actions={<StatusBadge label="Phase 7 Delivery" tone="success" />}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -56,11 +57,7 @@ export default async function StudentPortalHomePage({
       </div>
 
       <div className="mt-5">
-        <StatePanel
-          variant="empty"
-          title="No active enrolments in this institution context"
-          description="Once your student profile is verified and courses are selected from the Course Basket, your progress will appear here."
-        />
+        <StudentDeliveryPanel slug={parsed.data} />
       </div>
     </StudentShell>
   );

@@ -4,6 +4,16 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 7 Completion
+- Completed the remaining student, evaluator, and provider delivery journeys.
+- Added student own-session, own-attendance, active Activity Bank catalogue, activity submission history, and report read models.
+- Added evaluator pending-activity queue with batch/evaluator assignment filtering and review submission.
+- Added assigned-staff enforcement for session scheduling, challenge issuance, attendance roster access, and activity review.
+- Added functional student check-in/activity forms and evaluator/provider summaries with loading, empty, denied, error, and success states.
+- Improved the login shell to preserve an access token and institution slug for local authenticated portal development.
+- Verified `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm build`, `corepack pnpm db:integration`, and local API/web route smoke. Database integration: 2 suites / 5 tests passed.
+- Live Supabase authentication and Playwright automation remain production gates, not missing Phase 7 server/UI implementation.
+
 ### Phase 7.0 Discovery and Design Proposal
 - Inspected the current Prisma schema, existing course/enrolment/identity boundaries, authorization guards, shared validation patterns, and Phase 7 plan.
 - Added `docs/phase-7-design-proposal.md` with proposed data relationships, authorization scopes, sub-phase delivery order, policy decisions, and verification gates.
@@ -17,6 +27,16 @@ All notable changes to NCLMS will be documented in this file.
 - Updated `PROJECT_STATUS.md`, `ROADMAP.md`, and the Phase 7 design record. No portal UI, browser E2E, session delivery, QR attendance, or student activity-log functionality was implemented in this sub-phase.
 - Files changed: `apps/api/scripts/test-database-integration.mjs`; `apps/api/src/app.module.ts`; `apps/api/src/integration/authentication.integration.spec.ts`; `apps/api/src/integration/database.integration.spec.ts`; `apps/api/src/modules/activity/activity.controller.ts`; `apps/api/src/modules/activity/activity.module.ts`; `apps/api/src/modules/activity/activity.service.ts`; `apps/api/src/modules/activity/activity.service.spec.ts`; `database/prisma/schema.prisma`; `database/prisma/migrations/20261215120000_phase_7_1_activity_bank/migration.sql`; `database/prisma/migrations/20261215121500_phase_7_1_policy_reference/migration.sql`; `database/prisma/migrations/migration_lock.toml`; `packages/types/src/index.ts`; `packages/validation/src/index.ts`; `packages/validation/src/index.spec.ts`; `docs/phase-7-design-proposal.md`; `PROJECT_STATUS.md`; `ROADMAP.md`; `CHANGELOG.md`.
 - Commands and results: `corepack pnpm lint` and `corepack pnpm typecheck` passed; `corepack pnpm test` — 55 passed, 3 opt-in integration tests skipped; `corepack pnpm build` passed; `corepack pnpm db:validate` and `corepack pnpm db:generate` passed; `corepack pnpm db:integration` — 2 suites / 3 tests passed against disposable `nclms_dev`. Prisma `migrate dev --create-only` generated each reviewed migration; `migrate deploy` applied them to loopback `nclms_dev`.
+
+### Phase 7.2 Learning Session Scheduling (working tree; review pending)
+- Added explicit `LearningSession` records linked to existing batches, with planned/open/completed/cancelled states, timestamp validation, optional active Activity Bank version, tenant-scoped API routes, and transactional audit events.
+- Session overlap checks use explicit `startsAt`/`endsAt` values within the same batch. Cancelled sessions are retained and excluded from conflict checks. The batch row is locked before conflict checking to serialize concurrent writes; legacy `Batch.scheduleSlot` remains descriptive.
+- Added unit, PostgreSQL service integration, and authenticated HTTP permission/tenant coverage. Migration `20261215041211_phase_7_2_learning_sessions` is present; prior recorded application to disposable loopback `nclms_dev` remains to be rechecked after fixes.
+- Added Phase 7.3 attendance/activity foundation: QR challenge digests, attendance policies and immutable records/events, student activity logs, review events, student ownership checks, batch/evaluator assignment checks, and institution-scoped reports.
+- Corrected `20261215160000_phase_7_3_attendance_and_activity/migration.sql` before deployment because `Student.userId` already existed in the initial migration. Applied all five migrations to loopback `nclms_dev`; Prisma reports no pending migrations.
+- Fixed tenant guard handling so student-only self routes use a scoped institutional self-access exception while administrative `student:read` routes remain denied to student portal users.
+- Added deterministic integration fixture permissions and identifier-based duplicate import coverage.
+- Verification: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm build`, `corepack pnpm db:validate`, and `corepack pnpm db:generate` pass. `corepack pnpm db:integration` — 2 suites / 5 tests pass against disposable loopback `nclms_dev`. Unit tests: 62 passed across workspaces; 5 opt-in API integration tests are skipped in the default unit run.
 
 ### Phase 6.5 Authentication and Integration Acceptance
 - Made student identity merge transactional and append-audited: stable ordered `FOR UPDATE` row locks serialize concurrent attempts; existing identifier collisions return a conflict; all student identifiers and enrolments move to the surviving record; source ID, user mapping and merged relationship remain; audit and data changes commit/rollback together; same-target retries are idempotent.

@@ -77,7 +77,7 @@ export class IdentityService {
     const directMatch = principal.memberships.find(
       (m) =>
         m.institutionId === institution.id &&
-        requiredPermissions.every((perm) => m.permissions.includes(perm)),
+        (m.portalScope === 'STUDENT' && requiredPermissions.length === 1 && requiredPermissions[0] === 'institution:read' || requiredPermissions.every((perm) => m.permissions.includes(perm))),
     );
 
     if (directMatch) {

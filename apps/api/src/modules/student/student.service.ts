@@ -157,6 +157,36 @@ export class StudentService {
     return created;
   }
 
+  async linkAuthenticatedStudent(principal: AuthenticatedPrincipal, tenant: ResolvedTenantContext, enrolmentId: string, requestId?: string) {
+    const enrolment = await this.prisma.studentEnrolment.findFirst({
+      where: { id: enrolmentId, institutionId: tenant.institutionId, isCurrent: true, verificationStatus: VerificationStatus.VERIFIED, student: { mergedIntoStudentId: null } },
+      include: { student: true },
+    });
+    if (!enrolment) throw new NotFoundException('Verified current enrolment not found');
+    if (enrolment.student.userId && enrolment.student.userId !== principal.userId) throw new ConflictException('Student record is already linked');
+    if (principal.email && enrolment.student.email?.toLowerCase() !== principal.email.toLowerCase()) throw new ForbiddenException('Authenticated email must match the verified student record');
+    const linked = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.student.updateMany({ where: { id: enrolment.studentId, OR: [{ userId: null }, { userId: principal.userId }] }, data: { userId: principal.userId } });
+      if (result.count !== 1) throw new ConflictException('Authenticated identity is already linked to another student');
+      await this.auditService.recordInTransaction(tx, {
+        actorUserId: principal.userId, actorRole: tenant.roleCode, institutionId: tenant.institutionId,
+        action: 'STUDENT_IDENTITY_LINKED', entityType: 'Student', entityId: enrolment.studentId,
+        newValue: { enrolmentId: enrolment.id }, requestId,
+      });
+      return { studentId: enrolment.studentId, enrolmentId: enrolment.id };
+    });
+    return linked;
+  }
+
+  async getOwnProfile(principal: AuthenticatedPrincipal, tenant: ResolvedTenantContext) {
+    const student = await this.prisma.student.findFirst({
+      where: { userId: principal.userId, mergedIntoStudentId: null },
+      include: { enrolments: { where: { institutionId: tenant.institutionId, isCurrent: true }, include: { courseEnrolments: { include: { courseOffering: { include: { courseVersion: true } }, batch: true } } } } },
+    });
+    if (!student) throw new NotFoundException('No student profile is linked in this institution');
+    return student;
+  }
+
   async listInstitutionStudents(
     tenant: ResolvedTenantContext,
     rawQuery: Partial<PaginationQuery>,

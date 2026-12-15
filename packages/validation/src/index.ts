@@ -263,6 +263,66 @@ export const activityBankQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
 
+const learningSessionFieldsSchema = z.object({
+  batchId: z.string().uuid(),
+  activityBankVersionId: z.string().uuid().optional(),
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(2000).optional(),
+  startsAt: z.coerce.date(),
+  endsAt: z.coerce.date(),
+  room: z.string().trim().max(160).optional(),
+  meetingUrl: z.string().trim().url().max(500).optional(),
+});
+
+export const createLearningSessionSchema = learningSessionFieldsSchema.superRefine((value, context) => {
+  if (value.endsAt <= value.startsAt) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['endsAt'], message: 'endsAt must be after startsAt' });
+  }
+});
+
+export const updateLearningSessionSchema = learningSessionFieldsSchema
+  .omit({ batchId: true })
+  .partial()
+  .extend({ status: z.enum(['PLANNED', 'OPEN', 'COMPLETED', 'CANCELLED']).optional() })
+  .superRefine((value, context) => {
+    if (value.startsAt && value.endsAt && value.endsAt <= value.startsAt) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['endsAt'], message: 'endsAt must be after startsAt' });
+    }
+    if (value.startsAt && !value.endsAt || value.endsAt && !value.startsAt) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['endsAt'], message: 'startsAt and endsAt must be updated together' });
+    }
+  });
+
+export const learningSessionQuerySchema = z.object({
+  batchId: z.string().uuid().optional(),
+  status: z.enum(['PLANNED', 'OPEN', 'COMPLETED', 'CANCELLED']).optional(),
+});
+
+export const studentIdentityLinkSchema = z.object({ enrolmentId: z.string().uuid() });
+export const issueAttendanceChallengeSchema = z.object({
+  expiresInSeconds: z.coerce.number().int().min(30).max(300).default(90),
+});
+export const checkInSchema = z.object({ token: z.string().min(32).max(256) });
+export const submitStudentActivitySchema = z.object({
+  studentEnrolmentId: z.string().uuid(),
+  courseEnrolmentId: z.string().uuid().optional(),
+  activityBankVersionId: z.string().uuid(),
+  claimedHours: z.coerce.number().positive().max(10000),
+  narrative: z.string().trim().min(20).max(5000),
+});
+export const reviewStudentActivitySchema = z.object({
+  decision: z.enum(['VERIFIED', 'RETURNED', 'REJECTED']),
+  reason: z.string().trim().min(5).max(1000),
+  verifiedHours: z.coerce.number().min(0).max(10000).optional(),
+}).superRefine((value, context) => {
+  if (value.decision === 'VERIFIED' && value.verifiedHours === undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['verifiedHours'], message: 'Verified hours are required for verification' });
+  }
+  if (value.decision !== 'VERIFIED' && value.verifiedHours !== undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['verifiedHours'], message: 'Verified hours are only valid for verification' });
+  }
+});
+
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 export type CreateInstitutionInput = z.infer<typeof createInstitutionSchema>;
 export type CreateCustomRoleInput = z.infer<typeof createCustomRoleSchema>;
@@ -289,3 +349,11 @@ export type ReviewActivityBankVersionInput = z.input<typeof reviewActivityBankVe
 export type ActivityOutcomeMappingInput = z.input<typeof activityOutcomeMappingSchema>;
 export type ActivityReasonInput = z.input<typeof activityReasonSchema>;
 export type ActivityBankQuery = z.input<typeof activityBankQuerySchema>;
+export type CreateLearningSessionInput = z.input<typeof createLearningSessionSchema>;
+export type UpdateLearningSessionInput = z.input<typeof updateLearningSessionSchema>;
+export type LearningSessionQuery = z.input<typeof learningSessionQuerySchema>;
+export type StudentIdentityLinkInput = z.infer<typeof studentIdentityLinkSchema>;
+export type IssueAttendanceChallengeInput = z.input<typeof issueAttendanceChallengeSchema>;
+export type CheckInInput = z.infer<typeof checkInSchema>;
+export type SubmitStudentActivityInput = z.infer<typeof submitStudentActivitySchema>;
+export type ReviewStudentActivityInput = z.infer<typeof reviewStudentActivitySchema>;

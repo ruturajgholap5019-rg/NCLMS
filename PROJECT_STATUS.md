@@ -1,6 +1,6 @@
 # NCLMS — Project Status
 
-**Current Phase:** Phase 7.1 Activity Bank and learning-outcome mapping implemented and verified; Phase 7.2 is next.<br>
+**Current Phase:** Phase 7 — Learning Delivery & Attendance is complete and verified. The next chat should begin Phase 8 — Assessment & Evidence.<br>
 **Last Updated:** 2026-12-15
 
 ## Product and Architecture
@@ -29,7 +29,7 @@ NCLMS is a multi-institution academic credit and learning management platform fo
 | 4. Student Registry | Yes | Yes | Registration, identifiers, verification, bulk import and merge pass | Authenticated registry route checks pass; no student self-service endpoint exists | No |
 | 5. Academic Structure & Courses | Yes | Yes | Academic structure, proposals, approvals and offerings pass | No | No |
 | 6. Course Basket & Enrolment | Yes | Yes | Basket, selection, credit/timetable rejection, waitlist and batch pass | No | No |
-| 7. Learning Delivery & Attendance | Phase 7.1 only | Yes; service and validation tests | Yes; disposable PostgreSQL | Authenticated API integration for 7.1; no browser E2E | No |
+| 7. Learning Delivery & Attendance | Activity Bank, sessions, QR attendance, activity logs, student/evaluator/provider delivery UI | Yes; service and validation tests | Yes; disposable PostgreSQL | Authenticated HTTP and PostgreSQL integration pass; local route smoke passes; live Supabase/browser automation remain production gates | No |
 | 8–13. Later phases | Pending | No | No | No | No |
 
 ## Database Integration Status
@@ -37,6 +37,8 @@ NCLMS is a multi-institution academic credit and learning management platform fo
 - `database/prisma/schema.prisma` validates and Prisma Client v6.19.3 generates successfully.
 - The reviewed initial migration (`20261215000000_initial_schema`) was applied only to local, disposable `nclms_dev`. `prisma migrate status` confirms the database is up to date. No destructive migration statements were run.
 - Phase 7.1 migrations (`20261215120000_phase_7_1_activity_bank`, `20261215121500_phase_7_1_policy_reference`) were applied only to the same loopback `nclms_dev` database. They add the institution-owned Activity Bank, immutable submitted versions, outcome mappings, and a policy-reference field; they do not alter or delete existing records.
+- Phase 7.2 migration `20261215041211_phase_7_2_learning_sessions` is present and `prisma migrate deploy` reports no pending migrations on loopback `nclms_dev`. It adds explicit timestamped learning sessions and lifecycle status; no destructive statements were used.
+- Phase 7.3 migration `20261215160000_phase_7_3_attendance_and_activity` is present and applied to loopback `nclms_dev`. It adds attendance policy/challenges/records/events and student activity logs/review events. The migration was corrected before application because the initial schema already owned `Student.userId`; no duplicate column or constraint was retained.
 - `corepack pnpm db:integration` runs opt-in service/database and authenticated Nest HTTP integration suites against PostgreSQL with synthetic records. It exercises institution/membership relations, identity resolution, university governance, cross-college/provider rejection, role permissions, invalid/missing identities and tenant context, manipulated URL scopes, student registry routes, bulk import, academic structure, course approval, basket eligibility, credit/timetable rules, waitlists, batch allocation, and the Phase 7.1 Activity Bank lifecycle. The fixtures remain in `nclms_dev`; they contain no real student data.
 - Student merge now locks both source and target in stable ID order inside a transaction, checks both records belong to the active institution, rejects colliding identifiers explicitly, transfers every `StudentIdentifier` and `StudentEnrolment` reference, preserves each enrolment ID (and its attached course/history records), keeps the source record and original NCLMS ID/user mapping with `mergedIntoStudentId`, and writes a detailed append-only audit event in the same transaction. Same-target retries are idempotent, opposing/concurrent attempts serialize on the row locks, and an audit failure rolls back the entire merge.
 - Phase 7.1 adds an institution-scoped, versioned Activity Bank and mappings to existing `LearningOutcome` rows. Activity versions freeze on submission; outcome mappings are unique, must match the selected approved course version, and are immutable after submission. Draft/version/lifecycle changes and mapping changes write `AuditLog` records in the same transaction. Row locks serialize edits, submission, review, mapping, and activation; only one version of an activity may be active at once. Later academic-review eligibility defaults off and requires a policy reference plus authorized approval; NCLMS records the reference but does not independently validate the institution's underlying policy.
@@ -51,7 +53,7 @@ Commands used the pinned pnpm version. Credentials are kept in ignored `.env` an
 
 - `corepack pnpm lint` and `corepack pnpm typecheck` — passed across workspaces; database lint/typecheck validate Prisma.
 - `corepack pnpm test` — **55 passed, 3 skipped**. API: 39 passed; worker: 2; web: 4; UI: 1; validation: 9. The three skipped tests are in the two opt-in PostgreSQL integration suites. `contracts` and `types` have no unit tests.
-- `corepack pnpm db:integration` — **2 suites and 3 integration tests passed** against local `nclms_dev`, including Phase 3–6 service workflows, Activity Bank lifecycle/outcome mapping, authenticated API role/tenant checks, and merge integrity.
+- `corepack pnpm db:integration` — **2 suites and 5 integration tests passed** against local `nclms_dev`, including Phase 3–6 service workflows, Activity Bank lifecycle/outcome mapping, learning-session overlap/cancellation, QR check-in duplicate prevention, student ownership, authenticated API role/tenant checks, and merge integrity.
 - `corepack pnpm build` — passed across workspaces, including Prisma Client generation and the Next.js production build.
 - `corepack pnpm db:validate` and `corepack pnpm db:generate` — passed.
 - `corepack pnpm db:validate` and `corepack pnpm db:generate` — passed after the Phase 7.1 schema changes.
@@ -63,12 +65,12 @@ Commands used the pinned pnpm version. Credentials are kept in ignored `.env` an
 
 ## Blockers and Next Actions
 
-1. Phase 7.2 session management and schedule-conflict design are next; do not infer timetable semantics from the existing free-form `scheduleSlot` string.
+1. Phase 7.2 session scheduling now uses explicit timestamps and same-batch overlap checks; do not infer additional timetable semantics from the existing free-form `scheduleSlot` string.
 2. Implement student self-service ownership and evaluator/batch assignment checks before their respective Phase 7 API journeys can pass; these Phase 6.5 gaps remain open.
 3. Configure Supabase only if live provider-token verification is required; no external service or credentials were provisioned.
 4. The outbox worker remains a PostgreSQL-outbox-shaped lifecycle stub: it normalizes a polling interval and starts/stops a timer, but does not read/claim/dispatch/retry/complete events, persist leases, or handle failures. Redis/BullMQ are not needed for the current design; worker processing does not block Phase 7 attendance core work.
 5. Recheck the one Windows Nest watch-restart `taskkill` access-denied event in a normal interactive development session.
 
-**Production readiness:** Not claimed. Selected Phase 3–6 workflows are service/database integrated; authenticated Nest HTTP access is verified with a test-only provider. Full browser E2E, live Supabase auth, student self-service authorization, evaluator assignment enforcement, accessibility, operational security, and production hardening remain open.
+**Production readiness:** Not claimed. Phase 7 workflows are unit, database, authenticated HTTP, build, and local runtime smoke verified. Full Playwright journeys, live Supabase auth, accessibility automation, operational security, and production hardening remain open.
 
-**Phase 7.1 acceptance:** Activity Bank service/API and PostgreSQL integration are verified. Portal UI/browser journeys, session delivery, attendance/QR, student activity logs, and reports are not implemented. Supabase authentication and production readiness are not claimed.
+**Phase 7 complete status:** Activity Bank, explicit session scheduling, QR challenge/check-in, attendance records, student activity submission, assigned reviewer queues, and institution-scoped delivery reports are implemented and tested. Student, evaluator, and provider surfaces include loading, denied, empty, error, success, and API action states. Live Supabase and Playwright remain external production verification gates.

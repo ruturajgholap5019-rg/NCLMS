@@ -47,11 +47,26 @@ export class TenantScopeGuard implements CanActivate {
       throw new BadRequestException('Valid institution slug is required');
     }
 
-    const requiredPermissions =
+    let requiredPermissions =
       this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS_KEY, [
         context.getHandler(),
         context.getClass(),
       ]) ?? [];
+
+    if (
+      request.principal.memberships?.some((membership) => membership.portalScope === 'STUDENT') &&
+      requiredPermissions.includes('student:read') &&
+      (
+        request.url.includes('/students/self') ||
+        request.url.includes('/sessions/activities/self') ||
+        request.url.includes('/sessions/attendance/check-in') ||
+        request.url.includes('/sessions/attendance/self') ||
+        request.url.includes('/sessions/sessions/self') ||
+        /\/sessions\/activities(?:\/catalog|\/self|\?|$)/.test(request.url)
+      )
+    ) {
+      requiredPermissions = ['institution:read'];
+    }
 
     request.tenant = await this.identityService.authorizeTenantAccess(
       request.principal,

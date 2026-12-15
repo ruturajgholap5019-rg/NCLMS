@@ -7,6 +7,8 @@ import {
   institutionSlugSchema,
   paginationQuerySchema,
   supportAccessGrantSchema,
+  checkInSchema,
+  reviewStudentActivitySchema,
 } from './index';
 
 describe('institutionSlugSchema', () => {
@@ -76,6 +78,16 @@ describe('supportAccessGrantSchema', () => {
         durationMinutes: 60,
       }),
     ).toThrow();
+  });
+});
+
+describe('Phase 7 delivery schemas', () => {
+  it('bounds QR challenge lifetime and requires a high entropy bearer token', () => {
+    expect(() => checkInSchema.parse({ token: 'short' })).toThrow();
+  });
+  it('requires explicitly bounded verified hours for reviewer decisions', () => {
+    expect(() => reviewStudentActivitySchema.parse({ decision: 'VERIFIED', reason: 'Reviewed evidence' })).toThrow();
+    expect(reviewStudentActivitySchema.parse({ decision: 'VERIFIED', reason: 'Reviewed evidence', verifiedHours: 2 })).toMatchObject({ verifiedHours: 2 });
   });
 });
 

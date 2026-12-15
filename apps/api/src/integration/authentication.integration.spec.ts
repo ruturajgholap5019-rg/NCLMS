@@ -68,16 +68,17 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
       return token;
     };
 
-    const [universityToken, collegeAToken, collegeBToken, studentToken, providerToken, providerBToken, evaluatorToken, noCoursePermissionToken, activityManagerToken] = await Promise.all([
+    const [universityToken, collegeAToken, collegeBToken, studentToken, providerToken, providerBToken, evaluatorToken, noCoursePermissionToken, activityManagerToken, activityReaderToken] = await Promise.all([
       createIdentity('university-admin', university.id, PortalScope.UNIVERSITY, [PERMISSIONS.INSTITUTION_READ]),
       createIdentity('college-admin-a', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.STUDENT_READ, PERMISSIONS.STUDENT_WRITE, PERMISSIONS.COURSE_READ, PERMISSIONS.COURSE_WRITE]),
       createIdentity('college-admin-b', collegeB.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ]),
-      createIdentity('student', collegeA.id, PortalScope.STUDENT, []),
+      createIdentity('student', collegeA.id, PortalScope.STUDENT, [PERMISSIONS.INSTITUTION_READ]),
       createIdentity('provider', provider.id, PortalScope.EXTERNAL_PROVIDER, [PERMISSIONS.INSTITUTION_READ]),
       createIdentity('provider-b', providerB.id, PortalScope.EXTERNAL_PROVIDER, [PERMISSIONS.INSTITUTION_READ]),
       createIdentity('evaluator', evaluator.id, PortalScope.EVALUATOR, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.ASSESSMENT_EVALUATE]),
       createIdentity('college-reader', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.INSTITUTION_READ, PERMISSIONS.COURSE_READ]),
       createIdentity('activity-manager', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.ACTIVITY_READ, PERMISSIONS.ACTIVITY_WRITE, PERMISSIONS.ACTIVITY_APPROVE]),
+      createIdentity('activity-reader', collegeA.id, PortalScope.COLLEGE, [PERMISSIONS.ACTIVITY_READ]),
     ]);
 
     moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -113,6 +114,7 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
         evaluatorToken,
         noCoursePermissionToken,
         activityManagerToken,
+        activityReaderToken,
       }),
       email: '',
     });
@@ -186,8 +188,8 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
       method: 'POST', body: JSON.stringify({ fullName: 'Unauthorized student write', admissionYear: 2026, academicYear: '2026-27' }),
     });
     expect(studentWriteDenied.status).toBe(403);
-    const unavailableStudentSelfRoute = await request(`/api/v1/institutions/${meta.collegeASlug}/students/self`, meta.studentToken);
-    expect(unavailableStudentSelfRoute.status).toBe(404);
+    const unlinkedStudentSelfRoute = await request(`/api/v1/institutions/${meta.collegeASlug}/students/self`, meta.studentToken);
+    expect(unlinkedStudentSelfRoute.status).toBe(404);
 
     const live = await request('/api/v1/health/live');
     expect(live.status).toBe(200);
@@ -258,5 +260,26 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
     const list = await request(`/api/v1/institutions/${meta.collegeASlug}/activities?status=ACTIVE`, meta.activityManagerToken);
     expect(list.status).toBe(200);
     expect((await list.json() as { items: Array<{ id: string }> }).items.some((item) => item.id === created.id)).toBe(true);
+  });
+
+  it('protects session scheduling with existing activity permissions and tenant scope', async () => {
+    const meta = getMeta();
+    const deniedWrite = await request(`/api/v1/institutions/${meta.collegeASlug}/sessions`, meta.activityReaderToken, {
+      method: 'POST', body: JSON.stringify({}),
+    });
+    expect(deniedWrite.status).toBe(403);
+    const allowedList = await request(`/api/v1/institutions/${meta.collegeASlug}/sessions`, meta.activityManagerToken);
+    expect(allowedList.status).toBe(200);
+    const crossTenant = await request(`/api/v1/institutions/${meta.collegeBSlug}/sessions`, meta.activityManagerToken);
+    expect(crossTenant.status).toBe(403);
+  });
+
+  it('requires student ownership for student self routes', async () => {
+    const meta = getMeta();
+    const own = await request(`/api/v1/institutions/${meta.collegeASlug}/sessions/activities/self`, meta.studentToken);
+    expect(own.status).toBe(200);
+    expect(await own.json()).toEqual([]);
+    const crossTenant = await request(`/api/v1/institutions/${meta.collegeBSlug}/sessions/activities/self`, meta.studentToken);
+    expect(crossTenant.status).toBe(403);
   });
 });

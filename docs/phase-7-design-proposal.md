@@ -1,7 +1,7 @@
 # Phase 7.0 — Learning Delivery & Attendance Design Proposal
 
-**Status:** Reviewed; Phase 7.1 implementation is complete. Later sub-phases require their own scoped implementation and acceptance review.
-**Scope:** Phase 7.1 first, followed by 7.2–7.6 as separate reviewed sub-phases.
+**Status:** Phase 7 implementation complete through the 7.6 delivery scope. Live Supabase and Playwright remain production verification gates.
+**Scope:** Activity Bank, sessions, QR attendance, student activity, reviewer assignment, provider/student/evaluator delivery surfaces, and scoped reports.
 
 ## Phase 7.1 implementation record
 

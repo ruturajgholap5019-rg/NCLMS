@@ -112,6 +112,13 @@ enum DeliveryMode {
   EXPERIENTIAL
 }
 
+enum SessionStatus {
+  PLANNED
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
 enum CourseEnrolmentStatus {
   WAITLISTED
   PENDING_APPROVAL
@@ -154,6 +161,7 @@ model Institution {
   ownedCourses         CourseMaster[]
   courseOfferings      CourseOffering[]
   activityBankItems    ActivityBankItem[]
+  attendancePolicies   AttendancePolicy[]
 
   @@index([type, isActive])
 }
@@ -192,6 +200,7 @@ model User {
 
   memberships         UserMembership[]
   supportAccessGrants SupportAccessGrant[]
+  studentProfile      Student?
 
   @@index([status])
 }
@@ -310,6 +319,8 @@ model Student {
 
   identifiers StudentIdentifier[]
   enrolments  StudentEnrolment[]
+  activityLogs StudentActivityLog[]
+  user        User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([email])
   @@index([mobile])
@@ -358,6 +369,7 @@ model StudentEnrolment {
   institution       Institution        @relation(fields: [institutionId], references: [id])
   curriculumVersion CurriculumVersion? @relation(fields: [curriculumVersionId], references: [id])
   courseEnrolments  CourseEnrolment[]
+  activityLogs      StudentActivityLog[]
 
   @@index([institutionId, isCurrent, verificationStatus])
   @@index([studentId, isCurrent])
@@ -578,6 +590,8 @@ model ActivityBankVersion {
   activityBankItem ActivityBankItem        @relation(fields: [activityBankItemId], references: [id], onDelete: Restrict)
   courseVersion    CourseVersion?          @relation(fields: [courseVersionId], references: [id], onDelete: Restrict)
   outcomeMappings  ActivityOutcomeMapping[]
+  learningSessions LearningSession[]
+  studentActivityLogs StudentActivityLog[]
 
   @@unique([activityBankItemId, versionNumber])
   @@index([activityBankItemId, status, versionNumber])
@@ -635,8 +649,36 @@ model Batch {
 
   courseOffering   CourseOffering    @relation(fields: [courseOfferingId], references: [id])
   courseEnrolments CourseEnrolment[]
+  sessions         LearningSession[]
 
   @@unique([courseOfferingId, code])
+}
+
+/// A scheduled delivery instance for a batch. Times are explicit UTC instants;
+/// legacy Batch.scheduleSlot remains descriptive and is not used for conflicts.
+model LearningSession {
+  id                    String        @id @default(uuid())
+  batchId               String
+  activityBankVersionId String?
+  title                 String
+  description           String?
+  startsAt              DateTime
+  endsAt                DateTime
+  status                SessionStatus @default(PLANNED)
+  room                  String?
+  meetingUrl            String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  batch               Batch               @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  activityBankVersion ActivityBankVersion? @relation(fields: [activityBankVersionId], references: [id], onDelete: Restrict)
+
+  attendanceChallenges AttendanceChallenge[]
+  attendanceRecords    AttendanceRecord[]
+
+  @@index([batchId, startsAt])
+  @@index([activityBankVersionId])
+  @@index([status, startsAt])
 }
 
 /// Student course selection, waitlist, and batch allocation
@@ -652,7 +694,103 @@ model CourseEnrolment {
   studentEnrolment StudentEnrolment @relation(fields: [studentEnrolmentId], references: [id])
   courseOffering   CourseOffering   @relation(fields: [courseOfferingId], references: [id])
   batch            Batch?           @relation(fields: [batchId], references: [id])
+  attendanceRecords AttendanceRecord[]
+  activityLogs      StudentActivityLog[]
 
   @@unique([studentEnrolmentId, courseOfferingId])
   @@index([courseOfferingId, status])
+}
+
+/// Institution-configured attendance behavior. No policy means no verified minutes.
+model AttendancePolicy {
+  id                 String   @id @default(uuid())
+  institutionId      String
+  version            Int
+  reference          String
+  enabled            Boolean  @default(false)
+  verifiedMinutesPerAttendance Int @default(0)
+  effectiveFrom      DateTime
+  effectiveTo        DateTime?
+  createdAt          DateTime @default(now())
+  createdBy          String
+  institution        Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  @@unique([institutionId, version])
+  @@index([institutionId, enabled, effectiveFrom])
+}
+
+/// Store only token digests; plaintext QR secrets are returned once at issuance.
+model AttendanceChallenge {
+  id        String   @id @default(uuid())
+  sessionId String
+  tokenHash String   @unique
+  issuedAt  DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdBy String
+  session   LearningSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  @@index([sessionId, expiresAt, revokedAt])
+}
+
+/// One immutable check-in per course enrolment and session.
+model AttendanceRecord {
+  id               String   @id @default(uuid())
+  sessionId        String
+  courseEnrolmentId String
+  capturedAt       DateTime @default(now())
+  verifiedMinutes  Int      @default(0)
+  policyReference  String?
+  captureSource    String   @default("QR")
+  session          LearningSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  courseEnrolment  CourseEnrolment @relation(fields: [courseEnrolmentId], references: [id], onDelete: Restrict)
+  events           AttendanceEvent[]
+  @@unique([sessionId, courseEnrolmentId])
+  @@index([courseEnrolmentId, capturedAt])
+}
+
+/// Append-only check-in/correction history.
+model AttendanceEvent {
+  id                String   @id @default(uuid())
+  attendanceRecordId String
+  actorUserId       String?
+  eventType         String
+  reason            String?
+  previousValue     Json?
+  newValue          Json?
+  createdAt         DateTime @default(now())
+  attendanceRecord AttendanceRecord @relation(fields: [attendanceRecordId], references: [id], onDelete: Restrict)
+  @@index([attendanceRecordId, createdAt])
+}
+
+model StudentActivityLog {
+  id                    String   @id @default(uuid())
+  studentId             String
+  studentEnrolmentId    String
+  courseEnrolmentId     String?
+  activityBankVersionId String
+  claimedHours          Decimal  @db.Decimal(8, 2)
+  verifiedHours         Decimal? @db.Decimal(8, 2)
+  narrative             String
+  status                String   @default("SUBMITTED")
+  reviewerUserId        String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  student               Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  studentEnrolment      StudentEnrolment @relation(fields: [studentEnrolmentId], references: [id], onDelete: Restrict)
+  courseEnrolment       CourseEnrolment? @relation(fields: [courseEnrolmentId], references: [id], onDelete: Restrict)
+  activityBankVersion   ActivityBankVersion @relation(fields: [activityBankVersionId], references: [id], onDelete: Restrict)
+  reviewEvents          ActivityReviewEvent[]
+  @@index([studentId, createdAt])
+  @@index([status, reviewerUserId])
+}
+
+model ActivityReviewEvent {
+  id                  String   @id @default(uuid())
+  studentActivityLogId String
+  actorUserId         String
+  decision            String
+  reason              String
+  verifiedHours       Decimal? @db.Decimal(8, 2)
+  createdAt           DateTime @default(now())
+  activityLog         StudentActivityLog @relation(fields: [studentActivityLogId], references: [id], onDelete: Restrict)
+  @@index([studentActivityLogId, createdAt])
 }

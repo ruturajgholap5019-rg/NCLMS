@@ -1,6 +1,7 @@
 import { AppShell, PageHeader, StatePanel, StatusBadge } from '@nclms/ui';
 import { institutionSlugSchema } from '@nclms/validation';
 import { getProviderNav } from '@/lib/navigation';
+import { ProviderDeliveryPanel } from './provider-delivery-panel';
 
 export default async function ProviderDashboardPage({
   params,
@@ -37,14 +38,10 @@ export default async function ProviderDashboardPage({
         title="Provider Delivery Dashboard"
         description="Approved course offerings, multi-college batches, attendance, and credit recognition submissions."
         breadcrumbs={[{ label: 'Provider' }, { label: parsed.data }, { label: 'Dashboard' }]}
-        actions={<StatusBadge label="Phase 2 Shell" tone="info" />}
+        actions={<StatusBadge label="Phase 7 Delivery" tone="success" />}
       />
 
-      <StatePanel
-        variant="empty"
-        title="No approved offerings configured"
-        description="Approved courses, batches, and home-college recognition request statuses will appear here."
-      />
+      <ProviderDeliveryPanel slug={parsed.data} />
     </AppShell>
   );
 }

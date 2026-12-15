@@ -7,6 +7,7 @@ import type {
   PaginationQuery,
   RegisterStudentInput,
   VerifyStudentProfileInput,
+  StudentIdentityLinkInput,
 } from '@nclms/validation';
 import type { Request } from 'express';
 import { AuthGuard } from '../identity/auth.guard';
@@ -83,5 +84,17 @@ export class StudentController {
     @Req() req: Request & { requestId?: string },
   ) {
     return this.studentService.mergeDuplicateStudents(principal, tenant, body, req.requestId);
+  }
+
+  @Post('self/link')
+  @RequirePermissions(PERMISSIONS.STUDENT_READ)
+  linkSelf(@CurrentPrincipal() principal: AuthenticatedPrincipal, @CurrentTenant() tenant: ResolvedTenantContext, @Body() body: StudentIdentityLinkInput, @Req() req: Request & { requestId?: string }) {
+    return this.studentService.linkAuthenticatedStudent(principal, tenant, body.enrolmentId, req.requestId);
+  }
+
+  @Get('self')
+  @RequirePermissions(PERMISSIONS.STUDENT_READ)
+  getSelf(@CurrentPrincipal() principal: AuthenticatedPrincipal, @CurrentTenant() tenant: ResolvedTenantContext) {
+    return this.studentService.getOwnProfile(principal, tenant);
   }
 }

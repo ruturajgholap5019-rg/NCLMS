@@ -8,6 +8,7 @@ import { IdentityService } from '../modules/identity/identity.service';
 import { InstitutionService } from '../modules/institution/institution.service';
 import { StudentService } from '../modules/student/student.service';
 import { ActivityService } from '../modules/activity/activity.service';
+import { SessionService } from '../modules/session/session.service';
 import {
   DeliveryMode,
   InstitutionType,
@@ -103,6 +104,11 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
           PERMISSIONS.COURSE_READ,
           PERMISSIONS.COURSE_WRITE,
           PERMISSIONS.COURSE_APPROVE,
+          PERMISSIONS.ACTIVITY_READ,
+          PERMISSIONS.ACTIVITY_WRITE,
+          PERMISSIONS.ACTIVITY_REVIEW,
+          PERMISSIONS.ATTENDANCE_READ,
+          PERMISSIONS.ATTENDANCE_CORRECT,
         ];
         const role = await prisma.role.create({
           data: {
@@ -221,6 +227,7 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
           data: { curriculumVersionId: curriculum.id },
         });
       }
+      await prisma.student.update({ where: { id: studentA.student.id }, data: { email: principalA.email } });
       await students.verifyEnrolmentProfile(principalA, tenantA, studentA.enrolment.id, {
         decision: 'VERIFIED',
       });
@@ -230,6 +237,7 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
       await students.verifyEnrolmentProfile(principalA, tenantA, capacityStudent.enrolment.id, {
         decision: 'VERIFIED',
       });
+      await students.linkAuthenticatedStudent(principalA, tenantA, studentA.enrolment.id);
 
       const createOffering = async (
         code: string,
@@ -468,6 +476,52 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
         reason: 'Synthetic PostgreSQL integration allocation',
       });
       expect(allocated.batchId).toBe(batch.id);
+
+      const sessions = new SessionService(prisma, audit);
+      const delivery = new (await import('../modules/session/delivery.service')).DeliveryService(prisma, audit);
+      const session = await sessions.create(principalA, tenantA, {
+        batchId: batch.id,
+        title: `Synthetic learning session ${suffix}`,
+        startsAt: new Date('2026-12-20T10:00:00.000Z'),
+        endsAt: new Date('2026-12-20T11:00:00.000Z'),
+      });
+      expect(session.status).toBe('PLANNED');
+      const openSession = await sessions.update(principalA, tenantA, session.id, { status: 'OPEN' });
+      expect(openSession.status).toBe('OPEN');
+      const challenge = await delivery.issueChallenge(principalA, tenantA, session.id, { expiresInSeconds: 90 });
+      const checkedIn = await delivery.checkIn(principalA, tenantA, { token: challenge.token });
+      expect(checkedIn.verifiedMinutes).toBe(0);
+      await expect(delivery.checkIn(principalA, tenantA, { token: challenge.token })).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        sessions.create(principalA, tenantA, {
+          batchId: batch.id,
+          title: 'Overlapping session',
+          startsAt: new Date('2026-12-20T10:30:00.000Z'),
+          endsAt: new Date('2026-12-20T11:30:00.000Z'),
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      const cancelled = await sessions.update(principalA, tenantA, session.id, {
+        status: 'CANCELLED',
+      });
+      expect(cancelled.status).toBe('CANCELLED');
+      const replacement = await sessions.create(principalA, tenantA, {
+        batchId: batch.id,
+        title: 'Replacement after cancellation',
+        startsAt: new Date('2026-12-20T10:30:00.000Z'),
+        endsAt: new Date('2026-12-20T11:30:00.000Z'),
+      });
+      expect(replacement.status).toBe('PLANNED');
+      await sessions.update(principalA, tenantA, replacement.id, { activityBankVersionId: activeV2.id });
+      await expect(
+        sessions.create(principalB, tenantB, {
+          batchId: batch.id,
+          title: 'Cross-tenant session',
+          startsAt: new Date('2026-12-21T10:00:00.000Z'),
+          endsAt: new Date('2026-12-21T11:00:00.000Z'),
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(sessions.update(principalB, tenantB, replacement.id, { title: 'Cross tenant update' }))
+        .rejects.toBeInstanceOf(NotFoundException);
       await expect(
         enrolments.allocateBatch(principalA, tenantB, {
           courseEnrolmentId: selectedA.id,
@@ -501,7 +555,13 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
         fileName: `synthetic-${suffix}.csv`,
         rows: [
           { fullName: `Bulk Student ${suffix}`, email: `bulk-${suffix}@example.invalid`, admissionYear: 2026, academicYear: '2026-27' },
-          { fullName: `Duplicate ${suffix}`, email: `a-${suffix}@example.invalid`, admissionYear: 2026, academicYear: '2026-27' },
+          {
+            fullName: `Duplicate ${suffix}`,
+            email: `different-${suffix}@example.invalid`,
+            admissionYear: 2026,
+            academicYear: '2026-27',
+            identifiers: [{ type: StudentIdentifierType.UNIVERSITY_PRN, value: `SYN-a-${suffix}` }],
+          },
           { fullName: 'X', admissionYear: 'invalid', academicYear: 'bad' },
         ],
       });

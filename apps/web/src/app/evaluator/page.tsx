@@ -1,5 +1,6 @@
-import { AppShell, PageHeader, StatePanel, StatusBadge } from '@nclms/ui';
+import { AppShell, PageHeader, StatusBadge } from '@nclms/ui';
 import { getEvaluatorNav } from '@/lib/navigation';
+import { EvaluatorDeliveryPanel } from './evaluator-delivery-panel';
 
 export default function EvaluatorDashboardPage() {
   return (
@@ -15,14 +16,10 @@ export default function EvaluatorDashboardPage() {
         title="Assigned Evaluations"
         description="Review student evidence, learning outcomes, and submit rubric-based assessments."
         breadcrumbs={[{ label: 'Evaluator' }, { label: 'Assigned Batches' }]}
-        actions={<StatusBadge label="Phase 2 Shell" tone="info" />}
+        actions={<StatusBadge label="Phase 7 Review" tone="success" />}
       />
 
-      <StatePanel
-        variant="empty"
-        title="No batches assigned"
-        description="Batches and evidence submissions assigned to your evaluator account will appear here."
-      />
+      <EvaluatorDeliveryPanel />
     </AppShell>
   );
 }

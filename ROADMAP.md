@@ -1,6 +1,6 @@
 # NCLMS — Development Roadmap
 
-**Current focus:** Phase 7.2 session management. Phase 7.1 Activity Bank APIs and PostgreSQL integration are verified; student self-service and evaluator-assignment gaps remain prerequisites for the later attendance and review workflows.
+**Current focus:** Phase 8 — Assessment & Evidence. Phase 7 — Learning Delivery & Attendance is complete.
 
 | Phase | Scope | Acceptance gate | Status |
 |---|---|---|---|
@@ -11,7 +11,7 @@
 | **4. Master Data & Student Registry** | Institutions, relationships, student IDs, imports, verification, merge. | Registration, import error/duplicate, verification and transactional merge scenarios verified. | Implemented; PostgreSQL tests cover bulk import and merge preservation, conflict rejection, idempotency/concurrency and rollback. No student self-service endpoint exists |
 | **5. Academic Structure & Courses** | Academic years, programmes, curriculum, course versions, offerings and approvals. | Academic data, approval and offering scenarios verified against PostgreSQL. | Implemented; selected PostgreSQL service workflows verified |
 | **6. Course Basket & Enrolment** | Eligibility, credit caps, timetable conflicts, waitlist, batch allocation. | Successful and rejected enrolment paths verified against PostgreSQL. | Implemented; basket, credit/timetable rejection, waitlist and batch workflows verified at service/database level |
-| **7. Learning Delivery & Attendance** | Activity Bank, outcomes, sessions, rotating QR attendance, Activity Log. | QR replay/expiry and verified-hour tests pass. | 7.1 complete: versioned Activity Bank, outcome mapping, role/tenant API checks and PostgreSQL integration pass. No portal UI or browser E2E yet. 7.2 session management is next. Student self-access and evaluator assignment enforcement remain open for later workflows. Worker persistence does not block attendance core work |
+| **7. Learning Delivery & Attendance** | Activity Bank, outcomes, sessions, rotating QR attendance, Activity Log. | QR replay/expiry and verified-hour tests pass. | Complete. Activity Bank, session scheduling, QR/check-in, student/evaluator/provider UI, assigned reviewer checks, and scoped reports pass unit, PostgreSQL, authenticated HTTP, build, and route smoke verification. Live Supabase and Playwright remain production gates. |
 | **8. Assessment & Evidence** | Learning Journal, private storage uploads, rubrics, grading, moderation. | Signed-URL security and rubric tests pass. | Pending |
 | **9. Credit & Recognition Engine** | Credit Ledger, Rules Engine, surplus/gap analysis, multi-college requests. | Ledger immutability and recognition E2E pass. | Pending |
 | **10. Progression & Documents** | Backlogs, promotion, transfer, readmission, grievance, certificates. | Progression and document verification/revocation pass. | Pending |

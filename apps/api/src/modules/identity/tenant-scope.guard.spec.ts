@@ -57,4 +57,28 @@ describe('TenantScopeGuard', () => {
       institutionSlug: 'college-a',
     });
   });
+
+  it('scopes student self-delivery routes to institution membership', async () => {
+    const req: Record<string, unknown> = {
+      principal: {
+        userId: 'student-1',
+        memberships: [{ portalScope: 'STUDENT' }],
+      },
+      params: { slug: 'college-a' },
+      header: () => undefined,
+      url: '/api/v1/institutions/college-a/sessions/attendance/self',
+    };
+    const reflector = new Reflector();
+    reflector.getAllAndOverride = jest
+      .fn()
+      .mockImplementation((_key: string) => _key === 'nclms:required_permissions' ? ['student:read'] : 'slug');
+    const guardWithMetadata = new TenantScopeGuard(reflector, identityServiceMock as unknown as IdentityService);
+    await guardWithMetadata.canActivate(mockContext(req));
+    expect(identityServiceMock.authorizeTenantAccess).toHaveBeenCalledWith(
+      req.principal,
+      'college-a',
+      ['institution:read'],
+      undefined,
+    );
+  });
 });
