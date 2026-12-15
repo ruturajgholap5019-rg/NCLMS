@@ -1,6 +1,6 @@
 # NCLMS — Development Roadmap
 
-**Current focus:** Phase 11 — Reports & Notifications. Phase 10 — Progression & Documents is complete at the repository implementation gate.
+**Current focus:** Phase 12 — Hardening repository gates are implemented and locally verified. Phase 13 — Pilot is next and remains externally gated.
 
 | Phase | Scope | Acceptance gate | Status |
 |---|---|---|---|
@@ -16,7 +16,8 @@
 | **9. Credit & Recognition Engine** | Credit Ledger, Rules Engine, surplus/gap analysis, multi-college requests. | Ledger immutability and recognition E2E pass. | Complete for repository implementation. Credit posting, recognition decisions, programme application, reversal, tenant summaries and audit history pass unit, PostgreSQL, HTTP, build and route smoke gates. Official ABC confirmation remains external. |
 | **10. Progression & Documents** | Backlogs, promotion, transfer, readmission, grievance, certificates. | Progression and document verification/revocation pass. | Complete for repository implementation. Lifecycle events, transfer/grievance workflows, document templates/issuance/revoke, UI and verification pass unit, PostgreSQL, HTTP, build and route smoke gates. Degree authority, PDF storage and browser E2E remain external. |
 | **11. Reports & Notifications** | Tenant-scoped aggregate dashboards, asynchronous CSV exports, email outbox, ABC/APAAR local data-presence indicators. | Permission, tenant isolation, export ownership, worker retry/lease recovery, duplicate claim, explicit provider failure, and UI build pass. | Complete for repository implementation. Migration applied to disposable `nclms_dev`; official ABC/APAAR integration, production email provider, live auth, and browser E2E remain external gates. |
-| **12–13. Hardening & Pilot** | Load/security review, backup/restore, runbooks, pilot. | Readiness sign-off and pilot acceptance. | Pending |
+| **12. Hardening** | Production API configuration and headers, PostgreSQL CI integration, backup/restore runbook, bounded loopback health load smoke. | Production config tests, PostgreSQL migrations/integration, backup restore verification, and local smoke pass. | Repository implementation and local verification complete; remote Actions, production security review, and managed operations remain open |
+| **13. Pilot** | Institution-approved pilot scope, users, data handling, support, and acceptance. | Institution/operator readiness sign-off and pilot acceptance. | Pending; no institution, live environment, or pilot acceptance is available |
 
 ## Current Verification Commands
 
@@ -27,5 +28,6 @@
 - `corepack pnpm db:validate`
 - `corepack pnpm db:generate`
 - `corepack pnpm db:integration` — requires local `.env` targeting loopback `nclms_dev`; test rows are synthetic and retained.
+- `corepack pnpm api:health-smoke` — bounded local health load only; defaults to loopback and does not define an SLA.
 
-**Production readiness is not claimed.** The PostgreSQL outbox worker now leases, dispatches, retries, and completes report/email events without Redis/BullMQ. Production email provider configuration, live Supabase auth, official ABC/APAAR integration, browser E2E, operational hardening, and Phase 7 specialized-access gaps remain open.
+**Production readiness is not claimed.** Phase 12 repository hardening checks pass locally. Production security review, managed backup/restore operations, production email provider configuration, live Supabase auth, official ABC/APAAR integration, browser E2E, pilot acceptance, and Phase 7 specialized-access gaps remain open.

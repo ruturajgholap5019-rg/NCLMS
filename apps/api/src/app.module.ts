@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { PrismaModule } from './common/prisma.module';
 import { RequestIdMiddleware } from './common/request-id.middleware';
+import { SecurityHeadersMiddleware } from './common/security-headers.middleware';
 import { AcademicModule } from './modules/academic/academic.module';
 import { ActivityModule } from './modules/activity/activity.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -37,6 +38,6 @@ import { ReportsModule } from './modules/reports/reports.module';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(RequestIdMiddleware, SecurityHeadersMiddleware).forRoutes('*');
   }
 }

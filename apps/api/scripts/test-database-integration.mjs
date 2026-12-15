@@ -7,30 +7,34 @@ const apiRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = resolve(apiRoot, '../..');
 const envPath = resolve(repositoryRoot, '.env');
 
-let localEnv;
+const fileEnv = {};
 try {
-  localEnv = Object.fromEntries(
-    readFileSync(envPath, 'utf8')
-      .split(/\r?\n/)
-      .filter((line) => /^(DATABASE_URL|DIRECT_URL)=/.test(line))
-      .map((line) => {
-        const separator = line.indexOf('=');
-        return [line.slice(0, separator), line.slice(separator + 1)];
-      }),
-  );
-} catch {
-  throw new Error('Database integration requires a local root .env file.');
+  for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*(?:export\s+)?(DATABASE_URL|DIRECT_URL)\s*=\s*(.*?)\s*$/);
+    if (!match || match[2].startsWith('#')) continue;
+    fileEnv[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+}
+
+const databaseEnv = {};
+for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
+  const value = process.env[key] ?? fileEnv[key];
+  if (value) databaseEnv[key] = value;
 }
 
 // Local development commonly uses one loopback PostgreSQL URL for pooled and direct access.
 // Keep the explicit target checks below for either URL before passing them to Prisma.
-if (!localEnv.DIRECT_URL && localEnv.DATABASE_URL) {
-  localEnv.DIRECT_URL = localEnv.DATABASE_URL;
+if (!databaseEnv.DIRECT_URL && databaseEnv.DATABASE_URL) {
+  databaseEnv.DIRECT_URL = databaseEnv.DATABASE_URL;
 }
 
 for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
-  if (!localEnv[key]) throw new Error(`Database integration requires ${key} in root .env.`);
-  const target = new URL(localEnv[key]);
+  if (!databaseEnv[key]) {
+    throw new Error(`Database integration requires ${key} in the environment or root .env.`);
+  }
+  const target = new URL(databaseEnv[key]);
   if (!['127.0.0.1', 'localhost', '::1'].includes(target.hostname)) {
     throw new Error(`${key} must target loopback for integration tests.`);
   }
@@ -57,7 +61,7 @@ function runJest(cwd, args) {
     isWindows ? ['/d', '/s', '/c', `corepack ${args.join(' ')}`] : args,
     {
       cwd,
-      env: { ...process.env, ...localEnv, NCLMS_DB_INTEGRATION: '1' },
+      env: { ...process.env, ...databaseEnv, NCLMS_DB_INTEGRATION: '1' },
       stdio: 'inherit',
     },
   );

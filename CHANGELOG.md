@@ -4,6 +4,17 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 12 Hardening and Pilot Readiness
+- Added production API configuration validation for PostgreSQL, Supabase HTTPS, explicit HTTPS CORS origins, port, and API prefix; Swagger is disabled in production and responses receive security and no-store headers.
+- Added API configuration tests and authenticated HTTP assertions for response headers; API startup failures now return a non-zero process status without logging secrets.
+- Updated the PostgreSQL integration runner to prefer explicit environment URLs while retaining its loopback `nclms_dev` target guard.
+- Extended GitHub Actions CI with an ephemeral PostgreSQL 18 service, Prisma Client generation, migration deployment, and PostgreSQL integration suites.
+- Added a bounded, loopback-only health load smoke and backup/restore and pilot-readiness runbooks. No performance SLA or production readiness is inferred.
+- Verified a fresh disposable local database with all 10 migrations, PostgreSQL 18 custom-format backup inspection and restore (10 applied migrations and 58 public tables matched), and 200 local health requests at concurrency 10 with zero failures.
+- Verification: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test` (**102 passed, 9 skipped**), `corepack pnpm build`, `corepack pnpm db:validate`, `corepack pnpm db:generate`, `corepack pnpm db:integration` (**3 suites / 9 tests passed**), and `corepack pnpm api:health-smoke` passed. Fresh migration and restore verification databases and temporary backup archives were removed. The GitHub Actions workflow itself was not run remotely.
+- Files changed: `.env.example`; `.github/workflows/ci.yml`; `apps/api/scripts/test-database-integration.mjs`; `apps/api/src/app.module.ts`; `apps/api/src/common/app-config.spec.ts`; `apps/api/src/common/app-config.ts`; `apps/api/src/common/security-headers.middleware.ts`; `apps/api/src/integration/authentication.integration.spec.ts`; `apps/api/src/main.ts`; `docs/phase-12-hardening-proposal.md`; `docs/runbooks/backup-restore.md`; `docs/runbooks/pilot-readiness.md`; `package.json`; `scripts/api-health-load-smoke.mjs`; `PROJECT_STATUS.md`; `ROADMAP.md`; `CHANGELOG.md`.
+- Production security review, managed backup/restore service configuration, live auth, and pilot acceptance remain external gates.
+
 ### Phase 11 Reports and Notifications
 - Added institution-scoped aggregate dashboards, local ABC/APAAR identifier-presence indicators, export creation/status/download APIs, and college/university report screens with loading, denied, empty, error, and success states.
 - Added asynchronous aggregate CSV rendering from an API-captured snapshot; exports contain aggregate counts only, and requester, tenant, and permission scope are enforced server-side.

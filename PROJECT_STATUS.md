@@ -1,6 +1,6 @@
 # NCLMS — Project Status
 
-**Current Phase:** Phase 11 — Reports & Notifications is implemented and verified through unit, PostgreSQL, authenticated HTTP, build, migration, and route-build gates. Phase 12 — Hardening & Pilot is next.<br>
+**Current Phase:** Phase 12 — repository hardening gates are implemented and locally verified. Phase 13 — Pilot is next, but requires external institution and operator approval.<br>
 **Last Updated:** 2026-12-15
 
 ## Product and Architecture
@@ -34,7 +34,8 @@ NCLMS is a multi-institution academic credit and learning management platform fo
 | 9. Credit & Recognition Engine | Credit rules, append-only ledger, recognition decisions, programme application, reversal and student summary | Yes; service, validation, UI and unit coverage | Yes; disposable PostgreSQL migration and recognition lifecycle integration pass | Authenticated HTTP integration passes with test-only auth; local route smoke passes | No; official ABC confirmation, live auth and browser E2E remain open |
 | 10. Progression & Documents | Backlogs, promotion/year-down, transfer/readmission, grievance, document issuance/revocation | Yes; lifecycle, transfer, grievance and document service/UI implemented | Yes; disposable PostgreSQL migration applied | Authenticated HTTP integration passes with test-only auth; local route smoke passes | No; degree authority, live auth, PDF storage and browser E2E remain open |
 | 11. Reports & Notifications | Tenant-scoped aggregate dashboards, async aggregate CSV exports, email outbox status, recoverable PostgreSQL worker | Yes; permission, tenant isolation, export ownership, retry, lease recovery, duplicate-claim, and provider-failure tests pass | Yes; migration applied to disposable local `nclms_dev`; export and worker integration pass | Authenticated API, PostgreSQL worker, and web production build pass | No; email provider configuration, official ABC/APAAR integrations, live auth, and browser E2E remain open |
-| 12–13. Hardening & Pilot | Load/security review, backup/restore, runbooks, pilot | Pending | No | No | No |
+| 12. Hardening | Production API configuration, response headers, PostgreSQL CI integration, backup/restore runbook, bounded loopback load smoke | Yes | Fresh migrations and local restore drill verified | Authenticated HTTP headers and local API health smoke pass | No; external security review and production operations remain |
+| 13. Pilot | Institution-approved pilot scope, users, support, data handling, and acceptance | Readiness checklist added; real pilot pending | No real pilot data | No institution or user acceptance performed | No |
 
 ## Database Integration Status
 
@@ -57,7 +58,7 @@ NCLMS is a multi-institution academic credit and learning management platform fo
 Commands used the pinned pnpm version. Credentials are kept in ignored `.env` and are not printed in output.
 
 - `corepack pnpm lint` and `corepack pnpm typecheck` — passed across workspaces; database lint/typecheck validate Prisma.
-- `corepack pnpm test` — **90 passed, 9 skipped**. API: 63 passed; worker: 3; web: 4; UI: 1; validation: 19. Skipped tests are opt-in database integration suites; `contracts` and `types` have no unit tests.
+- `corepack pnpm test` — **102 passed, 9 skipped**. API: 75 passed; worker: 3; web: 4; UI: 1; validation: 19. Skipped tests are opt-in database integration suites; `contracts` and `types` have no unit tests.
 - `corepack pnpm db:integration` — **3 suites and 9 integration tests passed** against local `nclms_dev`: six API database/authenticated HTTP tests and three outbox-worker tests for lease recovery, email retry/failure handling, and concurrent duplicate-claim prevention, alongside existing service workflow and tenant coverage.
 - `corepack pnpm build` — passed across workspaces, including Prisma Client generation and the Next.js production build.
 - `corepack pnpm db:validate`, `corepack pnpm db:generate`, and Prisma migration status — passed; Phase 11 migration is applied and status is up to date.
@@ -67,6 +68,11 @@ Commands used the pinned pnpm version. Credentials are kept in ignored `.env` an
 - API using an unreachable synthetic database URL: liveness HTTP 200; readiness HTTP 503 with `database: down`. Ctrl+C stopped the local server and closed its listener. Root `pnpm dev:api` was verified to load ignored `.env` and report database readiness up.
 - One agent-managed watch rebuild during source edits hit Windows `taskkill` access denied while Nest CLI tried to replace its child process. A fresh API start worked and Ctrl+C closed the listener; hot reload should be rechecked in the user's interactive shell if this recurs.
 - The earlier Prisma `EPERM` was caused by stale Node PID 22360 holding `query_engine-windows.dll.node` open. The DLL was writable and not read-only. Stopping that stale process resolved generation without deleting dependencies or generated files.
+- Phase 12 production config tests pass for development defaults, allowlist parsing, Swagger exclusion, production HTTPS requirements, and invalid ports/prefixes. The API integration suite confirms non-cache/security headers on health responses.
+- A new empty local PostgreSQL database accepted all 10 migrations and reported up to date; that uniquely created verification database was removed afterward.
+- PostgreSQL 18 custom-format backup inspection and restore to a unique temporary database passed. The restored database matched the source's 10 applied migrations and 58 public tables; Prisma reported the restored schema up to date. The exact temporary database and archive were removed.
+- `corepack pnpm api:health-smoke` against the local API completed 100 liveness and 100 readiness requests at concurrency 10, with zero failures. This non-SLA sample measured p95 43.42 ms for liveness and 16.91 ms for readiness.
+- The CI workflow now provisions ephemeral PostgreSQL, generates Prisma Client, deploys migrations, and runs database integration tests. No GitHub Actions run was available from this local session; equivalent fresh-migration and integration commands passed locally.
 
 ## Blockers and Next Actions
 
@@ -75,11 +81,18 @@ Commands used the pinned pnpm version. Credentials are kept in ignored `.env` an
 3. Configure Supabase only if live provider-token verification is required; no external service or credentials were provisioned.
 4. Phase 11 worker processing uses the PostgreSQL outbox with leases and bounded retries. Production email delivery remains gated on provisioning an approved HTTPS provider implementing the documented idempotency contract; unconfigured or failed delivery remains visible. Official ABC/APAAR integrations require authority-approved specifications and credentials.
 5. Recheck the one Windows Nest watch-restart `taskkill` access-denied event in a normal interactive development session.
+6. Phase 13 pilot acceptance requires a participating institution, authorized users/data handling, live auth and operations ownership; no pilot has been approved or run.
 
-**Production readiness:** Not claimed. Phase 11 repository implementation gates passed; phase-specific verification for earlier phases is recorded in the table and changelog. Full Playwright journeys, live Supabase auth, accessibility automation, production email delivery, official ABC/APAAR integration, operational security, and production hardening remain open.
+**Production readiness:** Not claimed. Phase 12 repository hardening checks passed locally, but production security review, managed backup retention, live Supabase auth, full Playwright journeys, accessibility automation, production email delivery, official ABC/APAAR integration, and pilot acceptance remain open.
 
 **Phase 7 complete status:** Activity Bank, explicit session scheduling, QR challenge/check-in, attendance records, student activity submission, assigned reviewer queues, and institution-scoped delivery reports are implemented and tested. Student, evaluator, and provider surfaces include loading, denied, empty, error, success, and API action states. Live Supabase and Playwright remain external production verification gates.
 
 **Phase 11 change record:** `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm build`, `corepack pnpm db:validate`, `corepack pnpm db:generate`, `corepack pnpm db:integration`, and Prisma migration status passed. The migration is applied only to loopback `nclms_dev`. Email provider configuration, official ABC/APAAR integrations, live auth, and browser E2E are not claimed.
 
 Files changed: `apps/api/scripts/test-database-integration.mjs`; `apps/api/src/app.module.ts`; `apps/api/src/integration/authentication.integration.spec.ts`; `apps/api/src/modules/reports/notifications.controller.ts`; `apps/api/src/modules/reports/notifications.service.spec.ts`; `apps/api/src/modules/reports/notifications.service.ts`; `apps/api/src/modules/reports/reports.controller.ts`; `apps/api/src/modules/reports/reports.module.ts`; `apps/api/src/modules/reports/reports.service.spec.ts`; `apps/api/src/modules/reports/reports.service.ts`; `apps/web/src/app/college/[slug]/reports/page.tsx`; `apps/web/src/app/university/[slug]/reports/page.tsx`; `apps/web/src/components/reports-panel.tsx`; `apps/worker/package.json`; `apps/worker/src/main.ts`; `apps/worker/src/outbox-processor.integration.spec.ts`; `apps/worker/src/outbox-processor.ts`; `apps/worker/src/worker.spec.ts`; `apps/worker/src/worker.ts`; `database/prisma/migrations/20261215200000_phase_11_reports_notifications/migration.sql`; `database/prisma/schema.prisma`; `docs/phase-11-design-proposal.md`; `packages/validation/src/index.spec.ts`; `packages/validation/src/index.ts`; `pnpm-lock.yaml`; `PROJECT_STATUS.md`; `ROADMAP.md`; `CHANGELOG.md`.
+
+**Phase 12 change record:** Production startup now validates port, API prefix, PostgreSQL URL, Supabase HTTPS settings, and explicit production HTTPS CORS origins; Swagger is disabled in production, API responses include security/no-store headers, and startup errors exit non-zero without logging configuration secrets. Integration tests now accept explicit loopback database environment variables while retaining the `nclms_dev` safety check. CI configures PostgreSQL, generates Prisma Client, deploys migrations, and runs integration suites. Operational docs cover backups/restores and pilot readiness; the health load smoke is restricted to loopback with bounded requests/concurrency.
+
+Verification: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test` (**102 passed, 9 skipped**), `corepack pnpm build`, `corepack pnpm db:validate`, `corepack pnpm db:generate`, `corepack pnpm db:integration` (**3 suites / 9 tests passed**), fresh-database migration deploy/status (**10 migrations**), local PostgreSQL 18 backup/restore (archive inspected; migration/table counts matched), and `corepack pnpm api:health-smoke` (**200 requests, zero failures**) passed. The first parallel database integration attempt timed out under concurrent load; the standalone rerun passed. GitHub Actions was not run remotely. Production readiness and pilot acceptance are not claimed.
+
+Files changed: `.env.example`; `.github/workflows/ci.yml`; `apps/api/scripts/test-database-integration.mjs`; `apps/api/src/app.module.ts`; `apps/api/src/common/app-config.spec.ts`; `apps/api/src/common/app-config.ts`; `apps/api/src/common/security-headers.middleware.ts`; `apps/api/src/integration/authentication.integration.spec.ts`; `apps/api/src/main.ts`; `docs/phase-12-hardening-proposal.md`; `docs/runbooks/backup-restore.md`; `docs/runbooks/pilot-readiness.md`; `package.json`; `scripts/api-health-load-smoke.mjs`; `PROJECT_STATUS.md`; `ROADMAP.md`; `CHANGELOG.md`.

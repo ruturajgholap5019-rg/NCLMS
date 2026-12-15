@@ -18,7 +18,8 @@
     "test": "pnpm -r --if-present test",
     "db:validate": "pnpm --filter @nclms/database validate",
     "db:generate": "pnpm --filter @nclms/database generate",
-    "db:integration": "pnpm --filter @nclms/api test:integration"
+    "db:integration": "pnpm --filter @nclms/api test:integration",
+    "api:health-smoke": "node scripts/api-health-load-smoke.mjs"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

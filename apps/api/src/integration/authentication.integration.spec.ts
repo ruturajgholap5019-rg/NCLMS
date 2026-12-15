@@ -197,6 +197,10 @@ suite('Authenticated HTTP integration: tenant authorization', () => {
 
     const live = await request('/api/v1/health/live');
     expect(live.status).toBe(200);
+    expect(live.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(live.headers.get('x-frame-options')).toBe('DENY');
+    expect(live.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(live.headers.get('cache-control')).toBe('no-store');
     const ready = await request('/api/v1/health/ready');
     expect(ready.status).toBe(200);
     expect((await ready.json() as { checks: { database: string } }).checks.database).toBe('up');
