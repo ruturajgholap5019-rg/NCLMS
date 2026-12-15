@@ -13,6 +13,7 @@ import { StudentModule } from './modules/student/student.module';
 import { SessionModule } from './modules/session/session.module';
 import { AssessmentModule } from './modules/assessment/assessment.module';
 import { CreditModule } from './modules/credit/credit.module';
+import { ProgressionModule } from './modules/progression/progression.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { CreditModule } from './modules/credit/credit.module';
     EnrolmentModule,
     AssessmentModule,
     CreditModule,
+    ProgressionModule,
     HealthModule,
   ],
 })

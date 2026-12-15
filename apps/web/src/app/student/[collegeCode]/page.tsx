@@ -4,6 +4,7 @@ import { getStudentNav } from '@/lib/navigation';
 import { StudentDeliveryPanel } from './delivery-panel';
 import { AssessmentPanel } from './assessment-panel';
 import { CreditPanel } from './credit-panel';
+import { ProgressionPanel } from './progression-panel';
 
 export default async function StudentPortalHomePage({
   params,
@@ -62,6 +63,7 @@ export default async function StudentPortalHomePage({
         <StudentDeliveryPanel slug={parsed.data} />
         <AssessmentPanel slug={parsed.data} />
         <CreditPanel slug={parsed.data} />
+        <ProgressionPanel slug={parsed.data} />
       </div>
     </StudentShell>
   );

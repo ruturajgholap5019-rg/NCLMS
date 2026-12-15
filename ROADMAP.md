@@ -1,6 +1,6 @@
 # NCLMS — Development Roadmap
 
-**Current focus:** Phase 10 — Progression & Documents. Phase 9 — Credit & Recognition Engine is complete at the repository implementation gate.
+**Current focus:** Phase 11 — Reports & Notifications. Phase 10 — Progression & Documents is complete at the repository implementation gate.
 
 | Phase | Scope | Acceptance gate | Status |
 |---|---|---|---|
@@ -14,7 +14,7 @@
 | **7. Learning Delivery & Attendance** | Activity Bank, outcomes, sessions, rotating QR attendance, Activity Log. | QR replay/expiry and verified-hour tests pass. | Complete. Activity Bank, session scheduling, QR/check-in, student/evaluator/provider UI, assigned reviewer checks, and scoped reports pass unit, PostgreSQL, authenticated HTTP, build, and route smoke verification. Live Supabase and Playwright remain production gates. |
 | **8. Assessment & Evidence** | Learning Journal, evidence metadata/private storage boundary, rubrics, grading, moderation. | Rubric validation, evidence lifecycle, score/moderation integrity, tenant assignment, and UI states pass. | Complete for repository implementation. Live object-storage provider, Supabase auth, and Playwright remain external gates. |
 | **9. Credit & Recognition Engine** | Credit Ledger, Rules Engine, surplus/gap analysis, multi-college requests. | Ledger immutability and recognition E2E pass. | Complete for repository implementation. Credit posting, recognition decisions, programme application, reversal, tenant summaries and audit history pass unit, PostgreSQL, HTTP, build and route smoke gates. Official ABC confirmation remains external. |
-| **10. Progression & Documents** | Backlogs, promotion, transfer, readmission, grievance, certificates. | Progression and document verification/revocation pass. | Pending |
+| **10. Progression & Documents** | Backlogs, promotion, transfer, readmission, grievance, certificates. | Progression and document verification/revocation pass. | Complete for repository implementation. Lifecycle events, transfer/grievance workflows, document templates/issuance/revoke, UI and verification pass unit, PostgreSQL, HTTP, build and route smoke gates. Degree authority, PDF storage and browser E2E remain external. |
 | **11. Reports & Notifications** | Scoped dashboards, async exports, email outbox, ABC/APAAR readiness. | Permission and outbox retry tests pass. | Pending |
 | **12–13. Hardening & Pilot** | Load/security review, backup/restore, runbooks, pilot. | Readiness sign-off and pilot acceptance. | Pending |
 

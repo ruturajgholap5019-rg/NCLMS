@@ -4,6 +4,15 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 10 Progression and Documents
+- Added append-only student lifecycle events, progression rule versions and progression decisions.
+- Added transfer requests/decisions, grievance requests/events, document templates, issued documents and document events.
+- Added mandatory-condition promotion protection and explicit degree-certificate workflow blocking.
+- Added student progression/document/grievance UI with loading, denied, empty, error and success states.
+- Added migration `20261215190000_phase_10_progression_documents` and applied it to disposable local `nclms_dev`; migration status is up to date.
+- Verification: lint, typecheck, unit tests, 2 PostgreSQL/HTTP integration suites with 5 tests, production build, migration status and local route smoke passed.
+- Official degree authority, PDF/object storage, live authentication and browser E2E remain external gates.
+
 ### Phase 9 Credit and Recognition Engine
 - Added institution-scoped credit rule versions, append-only ledger entries, recognition requests/decisions, and programme credit applications.
 - Added ledger posting/reversal, recognition approval, programme mapping, and separate student credit summaries.

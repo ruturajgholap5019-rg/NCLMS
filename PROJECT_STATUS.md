@@ -1,6 +1,6 @@
 # NCLMS — Project Status
 
-**Current Phase:** Phase 9 — Credit & Recognition Engine is implemented and verified through unit, PostgreSQL, authenticated HTTP, build, migration, and local route-smoke gates. The next chat should begin Phase 10 — Progression & Documents.<br>
+**Current Phase:** Phase 10 — Progression & Documents is implemented and verified through unit, PostgreSQL, authenticated HTTP, build, migration, and local route-smoke gates. The next chat should begin Phase 11 — Reports & Notifications.<br>
 **Last Updated:** 2026-12-15
 
 ## Product and Architecture
@@ -32,7 +32,8 @@ NCLMS is a multi-institution academic credit and learning management platform fo
 | 7. Learning Delivery & Attendance | Activity Bank, sessions, QR attendance, activity logs, student/evaluator/provider delivery UI | Yes; service and validation tests | Yes; disposable PostgreSQL | Authenticated HTTP and PostgreSQL integration pass; local route smoke passes; live Supabase/browser automation remain production gates | No |
 | 8. Assessment & Evidence | Rubrics, journals, evidence metadata, scoring, evidence review, and moderation | Yes; service, validation, and UI states implemented | Yes; disposable PostgreSQL migration applied | Authenticated HTTP integration remains governed by test-only auth; local route smoke passes | No; live object-storage provider, Supabase auth, and browser E2E remain open |
 | 9. Credit & Recognition Engine | Credit rules, append-only ledger, recognition decisions, programme application, reversal and student summary | Yes; service, validation, UI and unit coverage | Yes; disposable PostgreSQL migration and recognition lifecycle integration pass | Authenticated HTTP integration passes with test-only auth; local route smoke passes | No; official ABC confirmation, live auth and browser E2E remain open |
-| 10–13. Later phases | Pending | No | No | No | No |
+| 10. Progression & Documents | Backlogs, promotion/year-down, transfer/readmission, grievance, document issuance/revocation | Yes; lifecycle, transfer, grievance and document service/UI implemented | Yes; disposable PostgreSQL migration applied | Authenticated HTTP integration passes with test-only auth; local route smoke passes | No; degree authority, live auth, PDF storage and browser E2E remain open |
+| 11–13. Later phases | Pending | No | No | No | No |
 
 ## Database Integration Status
 

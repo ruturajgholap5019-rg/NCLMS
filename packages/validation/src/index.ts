@@ -507,3 +507,77 @@ export type PostCreditLedgerInput = z.input<typeof postCreditLedgerSchema>;
 export type ApplyProgrammeCreditInput = z.input<typeof applyProgrammeCreditSchema>;
 export type ReverseCreditInput = z.input<typeof reverseCreditSchema>;
 export type CreateCreditRuleInput = z.input<typeof createCreditRuleSchema>;
+export type CreateProgressionRuleInput = z.input<typeof createProgressionRuleSchema>;
+export type DecideProgressionInput = z.input<typeof decideProgressionSchema>;
+export type CreateTransferRequestInput = z.input<typeof createTransferRequestSchema>;
+export type DecideTransferInput = z.input<typeof decideTransferSchema>;
+export type CreateGrievanceInput = z.input<typeof createGrievanceSchema>;
+export type UpdateGrievanceInput = z.input<typeof updateGrievanceSchema>;
+export type CreateDocumentTemplateInput = z.input<typeof createDocumentTemplateSchema>;
+export type IssueDocumentInput = z.input<typeof issueDocumentSchema>;
+export type RevokeDocumentInput = z.input<typeof revokeDocumentSchema>;
+export const createProgressionRuleSchema = z.object({
+  curriculumVersionId: z.string().uuid().optional(),
+  reference: z.string().trim().min(3).max(500),
+  minimumCredits: z.coerce.number().min(0).max(10000).optional(),
+  maximumCredits: z.coerce.number().min(0).max(10000).optional(),
+  permitsYearDown: z.boolean().optional().default(true),
+  permitsPromotion: z.boolean().optional().default(true),
+  requiresMandatoryClearance: z.boolean().optional().default(true),
+  effectiveFrom: z.coerce.date(),
+  effectiveTo: z.coerce.date().optional(),
+}).superRefine((value, context) => {
+  if (value.maximumCredits !== undefined && value.minimumCredits !== undefined && value.maximumCredits < value.minimumCredits) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['maximumCredits'], message: 'maximumCredits cannot be below minimumCredits' });
+  }
+  if (value.effectiveTo && value.effectiveTo <= value.effectiveFrom) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['effectiveTo'], message: 'effectiveTo must be after effectiveFrom' });
+  }
+});
+export const decideProgressionSchema = z.object({
+  studentEnrolmentId: z.string().uuid(),
+  decision: z.enum(['APPROVED', 'RETURNED', 'REJECTED', 'COMPLETED']),
+  targetYearOfStudy: z.coerce.number().int().min(1).max(20).optional(),
+  targetSemester: z.coerce.number().int().min(1).max(40).optional(),
+  outstandingConditions: z.array(z.string().trim().min(2).max(500)).optional(),
+  reasonCode: z.string().trim().regex(/^[A-Z][A-Z0-9_-]{2,49}$/),
+  reason: z.string().trim().min(5).max(1000),
+  effectiveAt: z.coerce.date().optional(),
+});
+export const createTransferRequestSchema = z.object({
+  receivingInstitutionId: z.string().uuid(),
+  targetProgrammeId: z.string().uuid().optional(),
+  reason: z.string().trim().min(5).max(1000),
+});
+export const decideTransferSchema = z.object({
+  decision: z.enum(['APPROVED', 'RETURNED', 'REJECTED', 'CANCELLED']),
+  reasonCode: z.string().trim().regex(/^[A-Z][A-Z0-9_-]{2,49}$/),
+  reason: z.string().trim().min(5).max(1000),
+  effectiveAt: z.coerce.date().optional(),
+});
+export const createGrievanceSchema = z.object({
+  category: z.string().trim().min(3).max(100),
+  subject: z.string().trim().min(3).max(160),
+  description: z.string().trim().min(20).max(5000),
+  dueAt: z.coerce.date().optional(),
+});
+export const updateGrievanceSchema = z.object({
+  status: z.enum(['IN_REVIEW', 'RETURNED', 'RESOLVED', 'REJECTED', 'CLOSED']),
+  decision: z.string().trim().max(1000).optional(),
+  reason: z.string().trim().min(5).max(1000),
+});
+export const createDocumentTemplateSchema = z.object({
+  documentType: z.enum(['COURSE_COMPLETION', 'ACTIVITY_PARTICIPATION', 'SEMESTER_STATEMENT', 'YEAR_PROGRESS', 'CREDIT_SUMMARY', 'CREDIT_RECOGNITION', 'TRANSFER_STATEMENT', 'DEGREE_ELIGIBILITY', 'DEGREE_CERTIFICATE']),
+  title: z.string().trim().min(3).max(160),
+  templateReference: z.string().trim().min(3).max(500),
+});
+export const issueDocumentSchema = z.object({
+  studentEnrolmentId: z.string().uuid(),
+  templateId: z.string().uuid(),
+  snapshot: z.record(z.unknown()),
+  documentType: z.enum(['COURSE_COMPLETION', 'ACTIVITY_PARTICIPATION', 'SEMESTER_STATEMENT', 'YEAR_PROGRESS', 'CREDIT_SUMMARY', 'CREDIT_RECOGNITION', 'TRANSFER_STATEMENT', 'DEGREE_ELIGIBILITY', 'DEGREE_CERTIFICATE']),
+  supersedesDocumentId: z.string().uuid().optional(),
+});
+export const revokeDocumentSchema = z.object({
+  reason: z.string().trim().min(5).max(1000),
+});
