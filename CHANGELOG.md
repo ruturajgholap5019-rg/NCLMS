@@ -4,6 +4,14 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Portal Navigation Route Recovery
+- Added catch-all routes for each portal so sidebar destinations resolve instead of showing Next.js 404 pages.
+- Routed student activities/attendance, assessment, credit, and lifecycle destinations, evaluator evidence/grading, and provider attendance to existing panels.
+- Added a shared portal section page with active navigation, breadcrumbs, overview links, and a clear message where a dedicated module screen is not yet implemented.
+- Verification: `corepack pnpm --filter @nclms/web typecheck`, `corepack pnpm lint`, `corepack pnpm --filter @nclms/web test` (**4 passed**), `corepack pnpm --filter @nclms/web build`, and local HTTP smoke for all **38 sidebar URLs** passed.
+- Files changed: `apps/web/src/components/portal-section-page.tsx`; `apps/web/src/app/(platform)/platform/[...section]/page.tsx`; `apps/web/src/app/college/[slug]/[...section]/page.tsx`; `apps/web/src/app/university/[slug]/[...section]/page.tsx`; `apps/web/src/app/provider/[slug]/[...section]/page.tsx`; `apps/web/src/app/evaluator/[...section]/page.tsx`; `apps/web/src/app/student/[collegeCode]/[...section]/page.tsx`; `PROJECT_STATUS.md`; `ROADMAP.md`; `CHANGELOG.md`.
+- This restores route handling only; it does not claim that every portal workflow is implemented.
+
 ### Phase 12 Hardening and Pilot Readiness
 - Added production API configuration validation for PostgreSQL, Supabase HTTPS, explicit HTTPS CORS origins, port, and API prefix; Swagger is disabled in production and responses receive security and no-store headers.
 - Added API configuration tests and authenticated HTTP assertions for response headers; API startup failures now return a non-zero process status without logging secrets.
