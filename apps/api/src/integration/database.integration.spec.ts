@@ -9,6 +9,7 @@ import { InstitutionService } from '../modules/institution/institution.service';
 import { StudentService } from '../modules/student/student.service';
 import { ActivityService } from '../modules/activity/activity.service';
 import { SessionService } from '../modules/session/session.service';
+import { CreditService } from '../modules/credit/credit.service';
 import {
   DeliveryMode,
   InstitutionType,
@@ -78,6 +79,15 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
           type: InstitutionType.AFFILIATED_COLLEGE,
         },
       );
+      const provider = await institutions.createInstitution(
+        { userId: `synthetic-platform-${suffix}` } as never,
+        {
+          code: `PROV_${suffix}`,
+          slug: `provider-${suffix}`,
+          name: `Synthetic Provider ${suffix}`,
+          type: InstitutionType.EXTERNAL_PROVIDER,
+        },
+      );
 
       await prisma.institutionRelationship.create({
         data: {
@@ -109,6 +119,9 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
           PERMISSIONS.ACTIVITY_REVIEW,
           PERMISSIONS.ATTENDANCE_READ,
           PERMISSIONS.ATTENDANCE_CORRECT,
+          PERMISSIONS.CREDIT_RECOMMEND,
+          PERMISSIONS.CREDIT_APPROVE,
+          PERMISSIONS.CREDIT_RECOGNISE,
         ];
         const role = await prisma.role.create({
           data: {
@@ -126,16 +139,20 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
         return identity.resolvePrincipal(user.authProviderId);
       };
 
-      const [principalA, principalB, universityPrincipal] = await Promise.all([
+      const [principalA, principalB, universityPrincipal, providerPrincipal] = await Promise.all([
         createUser('college-a-admin', collegeA.id, PortalScope.COLLEGE),
         createUser('college-b-admin', collegeB.id, PortalScope.COLLEGE),
         createUser('university-admin', university.id, PortalScope.UNIVERSITY),
+        createUser('external-provider-admin', provider.id, PortalScope.EXTERNAL_PROVIDER),
       ]);
       const tenantA = await identity.authorizeTenantAccess(principalA, collegeA.slug, [
         PERMISSIONS.STUDENT_WRITE,
       ]);
       const tenantB = await identity.authorizeTenantAccess(principalB, collegeB.slug, [
         PERMISSIONS.STUDENT_WRITE,
+      ]);
+      const providerTenant = await identity.authorizeTenantAccess(providerPrincipal, provider.slug, [
+        PERMISSIONS.CREDIT_RECOMMEND,
       ]);
       const governedTenant = await identity.authorizeTenantAccess(
         universityPrincipal,
@@ -238,6 +255,47 @@ databaseDescribe('PostgreSQL integration: Phase 3–6 workflows', () => {
         decision: 'VERIFIED',
       });
       await students.linkAuthenticatedStudent(principalA, tenantA, studentA.enrolment.id);
+      const credits = new CreditService(prisma, audit);
+      const rule = await credits.createRule(principalA, tenantA, {
+        curriculumVersionId: curriculum.id,
+        reference: `Synthetic credit rule ${suffix}`,
+        semesterMaxCredits: 30,
+        externalCreditMax: 12,
+        effectiveFrom: new Date('2026-07-01T00:00:00.000Z'),
+      });
+      expect(rule.versionNumber).toBe(1);
+      expect(await prisma.studentEnrolment.findUnique({ where: { id: studentA.enrolment.id } })).not.toBeNull();
+      const recognition = await credits.submitRecognition(providerPrincipal, providerTenant, {
+        studentEnrolmentId: studentA.enrolment.id,
+        sourceInstitutionId: provider.id,
+        proposedCredits: 4,
+        evidenceReference: `provider-evidence-${suffix}`,
+      });
+      const decided = await credits.decideRecognition(principalA, tenantA, recognition.id, {
+        decision: 'APPROVED',
+        reasonCode: 'COURSE_EQUIVALENT',
+        reason: `Synthetic recognition approved ${suffix}`,
+        recognisedCredits: 4,
+      });
+      expect(decided.status).toBe('APPROVED');
+      const recognisedEntry = await prisma.creditLedgerEntry.findFirstOrThrow({
+        where: { recognitionRequestId: recognition.id, status: 'CREDIT_RECOGNISED' },
+      });
+      const application = await credits.applyToProgramme(principalA, tenantA, {
+        ledgerEntryId: recognisedEntry.id,
+        curriculumVersionId: curriculum.id,
+        requirementKey: 'MAJOR_CORE',
+        appliedCredits: 4,
+        reason: `Synthetic programme application ${suffix}`,
+      });
+      expect(application.appliedCredits.toString()).toBe('4');
+      const summary = await credits.summary(principalA, tenantA, studentA.student.id);
+      expect(summary.recognised).toBe(4);
+      expect(summary.applied).toBe(4);
+      await expect(credits.reverseLedger(principalA, tenantA, recognisedEntry.id, {
+        ledgerEntryId: recognisedEntry.id,
+        reason: `Synthetic reversal ${suffix}`,
+      })).resolves.toMatchObject({ status: 'REVERSED' });
 
       const createOffering = async (
         code: string,

@@ -4,6 +4,15 @@ All notable changes to NCLMS will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 9 Credit and Recognition Engine
+- Added institution-scoped credit rule versions, append-only ledger entries, recognition requests/decisions, and programme credit applications.
+- Added ledger posting/reversal, recognition approval, programme mapping, and separate student credit summaries.
+- Added no-automatic-surplus behavior and explicit reason/audit handling for reversals and recognition decisions.
+- Added student credit wallet UI and shared validation for rules, ledger, recognition, application and reversal inputs.
+- Added migration `20261215180000_phase_9_credit_recognition` and applied it to disposable local `nclms_dev`; migration status is up to date.
+- Verification: lint, typecheck, unit tests, 2 PostgreSQL/HTTP integration suites with 5 tests, production build, migration status and local route smoke passed.
+- Official ABC confirmation and live provider/browser verification remain external gates.
+
 ### Phase 8 Assessment and Evidence
 - Added institution/course-version assessment rubrics and rubric criteria with mark-total and pass-mark validation.
 - Added learning journal records, evidence metadata submissions, evidence review events, assessment submissions, criterion scores, moderation events, and audit history.

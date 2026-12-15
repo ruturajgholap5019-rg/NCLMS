@@ -12,6 +12,11 @@ import {
   createAssessmentRubricSchema,
   createEvidenceSubmissionSchema,
   submitAssessmentSchema,
+  submitCreditRecognitionSchema,
+  decideCreditRecognitionSchema,
+  postCreditLedgerSchema,
+  applyProgrammeCreditSchema,
+  reverseCreditSchema,
 } from './index';
 
 describe('institutionSlugSchema', () => {
@@ -185,6 +190,51 @@ describe('Phase 8 assessment schemas', () => {
       courseEnrolmentId: '22222222-2222-4222-8222-222222222222',
       rubricId: '33333333-3333-4333-8333-333333333333',
       criterionScores: [],
+    })).toThrow();
+  });
+});
+
+describe('Phase 9 credit and recognition schemas', () => {
+  it('requires recognised credits for approval decisions', () => {
+    expect(() => decideCreditRecognitionSchema.parse({
+      decision: 'APPROVED',
+      reasonCode: 'CREDIT_LIMIT_REACHED',
+      reason: 'The recognition request requires an explicit credit value.',
+    })).toThrow();
+    expect(decideCreditRecognitionSchema.parse({
+      decision: 'APPROVED',
+      reasonCode: 'COURSE_EQUIVALENT',
+      reason: 'The course outcome and assessment evidence match.',
+      recognisedCredits: 4,
+    }).recognisedCredits).toBe(4);
+  });
+
+  it('validates recognition, ledger and application inputs', () => {
+    expect(submitCreditRecognitionSchema.parse({
+      studentEnrolmentId: '11111111-1111-4111-8111-111111111111',
+      sourceInstitutionId: '22222222-2222-4222-8222-222222222222',
+      proposedCredits: 3,
+      evidenceReference: 'provider-certificate-01',
+    }).proposedCredits).toBe(3);
+    expect(postCreditLedgerSchema.parse({
+      studentEnrolmentId: '11111111-1111-4111-8111-111111111111',
+      sourceReference: 'course-completion-01',
+      creditValue: 3,
+      status: 'CREDIT_APPROVED',
+    }).status).toBe('CREDIT_APPROVED');
+    expect(applyProgrammeCreditSchema.parse({
+      ledgerEntryId: '33333333-3333-4333-8333-333333333333',
+      curriculumVersionId: '44444444-4444-4444-8444-444444444444',
+      requirementKey: 'MAJOR_CORE',
+      appliedCredits: 3,
+      reason: 'Mapped to an approved major requirement.',
+    }).requirementKey).toBe('MAJOR_CORE');
+  });
+
+  it('rejects invalid reversal reasons', () => {
+    expect(() => reverseCreditSchema.parse({
+      ledgerEntryId: '33333333-3333-4333-8333-333333333333',
+      reason: 'x',
     })).toThrow();
   });
 });

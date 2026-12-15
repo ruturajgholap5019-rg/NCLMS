@@ -432,3 +432,78 @@ export type CreateEvidenceSubmissionInput = z.input<typeof createEvidenceSubmiss
 export type ReviewEvidenceSubmissionInput = z.input<typeof reviewEvidenceSubmissionSchema>;
 export type SubmitAssessmentInput = z.input<typeof submitAssessmentSchema>;
 export type ModerateAssessmentInput = z.input<typeof moderateAssessmentSchema>;
+export const submitCreditRecognitionSchema = z.object({
+  studentEnrolmentId: z.string().uuid(),
+  sourceInstitutionId: z.string().uuid(),
+  courseEnrolmentId: z.string().uuid().optional(),
+  courseVersionId: z.string().uuid().optional(),
+  proposedCredits: z.coerce.number().positive().max(10000),
+  evidenceReference: z.string().trim().min(3).max(500),
+});
+export const decideCreditRecognitionSchema = z.object({
+  decision: z.enum(['APPROVED', 'RETURNED', 'REJECTED', 'WITHDRAWN']),
+  reasonCode: z.string().trim().regex(/^[A-Z][A-Z0-9_-]{2,49}$/),
+  reason: z.string().trim().min(5).max(1000),
+  recognisedCredits: z.coerce.number().positive().max(10000).optional(),
+}).superRefine((value, context) => {
+  if (value.decision === 'APPROVED' && value.recognisedCredits === undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['recognisedCredits'], message: 'recognisedCredits is required for approval' });
+  }
+  if (value.decision !== 'APPROVED' && value.recognisedCredits !== undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['recognisedCredits'], message: 'recognisedCredits is only valid for approval' });
+  }
+});
+export const postCreditLedgerSchema = z.object({
+  studentEnrolmentId: z.string().uuid(),
+  courseEnrolmentId: z.string().uuid().optional(),
+  courseVersionId: z.string().uuid().optional(),
+  sourceReference: z.string().trim().min(3).max(500),
+  creditValue: z.coerce.number().positive().max(10000),
+  status: z.enum(['ACTIVITY_SUBMITTED', 'EVIDENCE_VERIFIED', 'COURSE_COMPLETED', 'CREDIT_ELIGIBLE', 'CREDIT_RECOMMENDED', 'CREDIT_APPROVED', 'CREDIT_RECOGNISED', 'CREDIT_APPLIED', 'ABC_CONFIRMED', 'SURPLUS']),
+  categoryId: z.string().uuid().optional(),
+  academicYear: z.string().trim().max(20).optional(),
+  semester: z.coerce.number().int().min(1).max(20).optional(),
+  reason: z.string().trim().max(1000).optional(),
+});
+export const applyProgrammeCreditSchema = z.object({
+  ledgerEntryId: z.string().uuid(),
+  curriculumVersionId: z.string().uuid(),
+  requirementKey: z.string().trim().min(2).max(100),
+  categoryId: z.string().uuid().optional(),
+  appliedCredits: z.coerce.number().positive().max(10000),
+  academicYear: z.string().trim().max(20).optional(),
+  semester: z.coerce.number().int().min(1).max(20).optional(),
+  reason: z.string().trim().min(5).max(1000),
+});
+export const reverseCreditSchema = z.object({
+  ledgerEntryId: z.string().uuid(),
+  reason: z.string().trim().min(5).max(1000),
+});
+export const createCreditRuleSchema = z.object({
+  curriculumVersionId: z.string().uuid().optional(),
+  categoryId: z.string().uuid().optional(),
+  reference: z.string().trim().min(3).max(500),
+  semesterMinCredits: z.coerce.number().min(0).max(10000).optional(),
+  semesterMaxCredits: z.coerce.number().min(0).max(10000).optional(),
+  categoryMinCredits: z.coerce.number().min(0).max(10000).optional(),
+  categoryMaxCredits: z.coerce.number().min(0).max(10000).optional(),
+  externalCreditMax: z.coerce.number().min(0).max(10000).optional(),
+  effectiveFrom: z.coerce.date(),
+  effectiveTo: z.coerce.date().optional(),
+}).superRefine((value, context) => {
+  if (value.semesterMaxCredits !== undefined && value.semesterMinCredits !== undefined && value.semesterMaxCredits < value.semesterMinCredits) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['semesterMaxCredits'], message: 'semesterMaxCredits cannot be below semesterMinCredits' });
+  }
+  if (value.categoryMaxCredits !== undefined && value.categoryMinCredits !== undefined && value.categoryMaxCredits < value.categoryMinCredits) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['categoryMaxCredits'], message: 'categoryMaxCredits cannot be below categoryMinCredits' });
+  }
+  if (value.effectiveTo && value.effectiveTo <= value.effectiveFrom) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['effectiveTo'], message: 'effectiveTo must be after effectiveFrom' });
+  }
+});
+export type SubmitCreditRecognitionInput = z.input<typeof submitCreditRecognitionSchema>;
+export type DecideCreditRecognitionInput = z.input<typeof decideCreditRecognitionSchema>;
+export type PostCreditLedgerInput = z.input<typeof postCreditLedgerSchema>;
+export type ApplyProgrammeCreditInput = z.input<typeof applyProgrammeCreditSchema>;
+export type ReverseCreditInput = z.input<typeof reverseCreditSchema>;
+export type CreateCreditRuleInput = z.input<typeof createCreditRuleSchema>;

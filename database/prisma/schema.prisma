@@ -167,6 +167,32 @@ enum AssessmentSubmissionStatus {
   REJECTED
 }
 
+enum CreditLedgerStatus {
+  ACTIVITY_SUBMITTED
+  EVIDENCE_VERIFIED
+  COURSE_COMPLETED
+  CREDIT_ELIGIBLE
+  CREDIT_RECOMMENDED
+  CREDIT_APPROVED
+  CREDIT_RECOGNISED
+  CREDIT_APPLIED
+  ABC_CONFIRMED
+  REJECTED
+  REVERSED
+  EXPIRED
+  SURPLUS
+}
+
+enum CreditRecognitionStatus {
+  PENDING
+  IN_REVIEW
+  RETURNED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  REVERSED
+}
+
 /// Core institutional registry
 model Institution {
   id          String          @id @default(uuid())
@@ -194,6 +220,10 @@ model Institution {
   attendancePolicies   AttendancePolicy[]
   assessmentRubrics    AssessmentRubric[]
   evidenceSubmissions  EvidenceSubmission[]
+  creditRuleVersions   CreditRuleVersion[]
+  creditLedgerEntries  CreditLedgerEntry[]
+  creditRecognitionRequestsFrom CreditRecognitionRequest[] @relation("CreditRecognitionSource")
+  creditRecognitionRequestsTo   CreditRecognitionRequest[] @relation("CreditRecognitionHome")
 
   @@index([type, isActive])
 }
@@ -352,6 +382,8 @@ model Student {
   identifiers StudentIdentifier[]
   enrolments  StudentEnrolment[]
   activityLogs StudentActivityLog[]
+  creditLedgerEntries CreditLedgerEntry[]
+  creditRecognitionRequests CreditRecognitionRequest[]
   user        User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([email])
@@ -992,4 +1024,122 @@ model AssessmentEvent {
   assessmentSubmission AssessmentSubmission @relation(fields: [assessmentSubmissionId], references: [id], onDelete: Restrict)
 
   @@index([assessmentSubmissionId, createdAt])
+}
+
+model CreditRuleVersion {
+  id                 String   @id @default(uuid())
+  institutionId      String
+  curriculumVersionId String?
+  categoryId         String?
+  versionNumber      Int
+  reference          String
+  semesterMinCredits Float?
+  semesterMaxCredits Float?
+  categoryMinCredits Float?
+  categoryMaxCredits Float?
+  externalCreditMax  Float?
+  effectiveFrom      DateTime
+  effectiveTo        DateTime?
+  enabled            Boolean  @default(true)
+  createdBy          String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+
+  @@unique([institutionId, curriculumVersionId, categoryId, versionNumber])
+  @@index([institutionId, enabled, effectiveFrom])
+}
+
+model CreditLedgerEntry {
+  id                 String             @id @default(uuid())
+  studentId          String
+  institutionId      String
+  courseEnrolmentId  String?
+  courseVersionId    String?
+  recognitionRequestId String?
+  categoryId         String?
+  sourceReference    String
+  creditValue        Decimal            @db.Decimal(8, 2)
+  status             CreditLedgerStatus
+  isSurplus          Boolean            @default(false)
+  programmeRequirementKey String?
+  academicYear       String?
+  semester           Int?
+  effectiveAt        DateTime
+  supersedesEntryId  String?
+  reason             String?
+  actorUserId        String
+  auditReference     String?
+  createdAt          DateTime           @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+
+  @@unique([studentId, sourceReference, status])
+  @@index([studentId, status, effectiveAt])
+  @@index([institutionId, status, createdAt])
+  @@index([supersedesEntryId])
+}
+
+model CreditRecognitionRequest {
+  id                 String                  @id @default(uuid())
+  studentId          String
+  sourceInstitutionId String
+  homeInstitutionId  String
+  courseEnrolmentId  String?
+  courseVersionId    String?
+  proposedCredits    Decimal                 @db.Decimal(8, 2)
+  evidenceReference  String
+  status             CreditRecognitionStatus @default(PENDING)
+  reasonCode         String?
+  reason             String?
+  reviewedBy         String?
+  submittedBy        String
+  submittedAt        DateTime                @default(now())
+  decidedAt          DateTime?
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  sourceInstitution Institution @relation("CreditRecognitionSource", fields: [sourceInstitutionId], references: [id], onDelete: Restrict)
+  homeInstitution Institution @relation("CreditRecognitionHome", fields: [homeInstitutionId], references: [id], onDelete: Restrict)
+  decisions CreditRecognitionDecision[]
+
+  @@unique([studentId, sourceInstitutionId, courseVersionId, evidenceReference])
+  @@index([homeInstitutionId, status, submittedAt])
+  @@index([sourceInstitutionId, status])
+}
+
+model CreditRecognitionDecision {
+  id                    String                  @id @default(uuid())
+  recognitionRequestId  String
+  actorUserId           String
+  decision              CreditRecognitionStatus
+  reasonCode            String
+  reason                String
+  createdAt             DateTime                @default(now())
+
+  recognitionRequest CreditRecognitionRequest @relation(fields: [recognitionRequestId], references: [id], onDelete: Restrict)
+
+  @@index([recognitionRequestId, createdAt])
+}
+
+model ProgrammeCreditApplication {
+  id                  String   @id @default(uuid())
+  studentId           String
+  institutionId       String
+  curriculumVersionId String
+  ledgerEntryId       String
+  requirementKey      String
+  categoryId          String?
+  appliedCredits      Decimal  @db.Decimal(8, 2)
+  academicYear        String?
+  semester            Int?
+  actorUserId         String
+  reason              String
+  createdAt           DateTime @default(now())
+
+  @@unique([ledgerEntryId, curriculumVersionId, requirementKey])
+  @@index([studentId, institutionId, curriculumVersionId])
 }
